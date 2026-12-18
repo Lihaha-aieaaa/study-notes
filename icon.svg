@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Study Notes">
+  <!-- An open book whose right page carries a highlighted note marker. -->
+  <rect width="64" height="64" rx="14" fill="#4f6bff" />
+  <path d="M32 18v30" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" />
+  <path
+    d="M14 20c5-3 12-3 18 1v27c-6-3.6-13-3.6-18-1V20Z"
+    fill="#ffffff"
+    fill-opacity="0.95"
+  />
+  <path
+    d="M50 20c-5-3-12-3-18 1v27c6-3.6 13-3.6 18-1V20Z"
+    fill="#ffffff"
+    fill-opacity="0.78"
+  />
+  <rect x="36" y="27" width="10" height="3" rx="1.5" fill="#4f6bff" />
+  <rect x="36" y="33" width="7" height="3" rx="1.5" fill="#4f6bff" fill-opacity="0.6" />
+  <circle cx="19.5" cy="27" r="1.7" fill="#4f6bff" />
+  <circle cx="19.5" cy="33" r="1.7" fill="#4f6bff" fill-opacity="0.6" />
+  <circle cx="19.5" cy="39" r="1.7" fill="#4f6bff" fill-opacity="0.35" />
+</svg>

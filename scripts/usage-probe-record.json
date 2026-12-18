@@ -1,0 +1,116 @@
+{
+  "at": "2026-11-08T03:04:03.646Z",
+  "node": "24.21.0",
+  "replacement": {
+    "host": 3610,
+    "naive": 5910,
+    "state": {
+      "totals": {
+        "uncachedInputTokens": 3100,
+        "outputTokens": 510,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+      },
+      "last": {
+        "turn": 1,
+        "step": 2,
+        "buckets": {
+          "uncachedInputTokens": 2100,
+          "outputTokens": 310,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        }
+      }
+    },
+    "report": {
+      "ok": true,
+      "available": true,
+      "sessionId": "sess-usage-probe",
+      "spent": {
+        "source": "projection",
+        "projection": {
+          "available": true,
+          "last": {
+            "turn": 1,
+            "step": 2,
+            "buckets": {
+              "uncachedInputTokens": 2100,
+              "outputTokens": 310,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            }
+          }
+        },
+        "totals": {
+          "uncachedInputTokens": 3100,
+          "outputTokens": 510,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 0,
+          "inputTokens": 3100,
+          "totalTokens": 3610
+        },
+        "calls": 3,
+        "withUsage": 3,
+        "withoutUsage": 0,
+        "last": {
+          "inputTokens": 2100,
+          "outputTokens": 310,
+          "totalTokens": 2410
+        },
+        "byKind": {
+          "answer": {
+            "calls": 1,
+            "totals": {
+              "uncachedInputTokens": 1000,
+              "outputTokens": 200,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "inputTokens": 1000,
+              "totalTokens": 1200
+            }
+          },
+          "tool": {
+            "calls": 2,
+            "totals": {
+              "uncachedInputTokens": 4100,
+              "outputTokens": 610,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "inputTokens": 4100,
+              "totalTokens": 4710
+            }
+          },
+          "mixed": {
+            "calls": 0,
+            "totals": {
+              "uncachedInputTokens": 0,
+              "outputTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "reasoningTokens": 0,
+              "inputTokens": 0,
+              "totalTokens": 0
+            }
+          }
+        },
+        "splitReconciles": false
+      },
+      "pressure": {
+        "available": true,
+        "totalTokens": 2424,
+        "baselineKind": "usage",
+        "baselineTokens": 2410,
+        "surfaceTokens": 47,
+        "surfaceDeltaTokens": 14,
+        "logRevision": 11
+      }
+    }
+  },
+  "retry": {
+    "host": 1100,
+    "naive": 1100
+  }
+}

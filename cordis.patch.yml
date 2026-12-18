@@ -1,0 +1,14 @@
+# study-notes bundle patch
+#
+# One row: the Host half. The browser half is picked up automatically from
+# package.json `dsh.client` (exports ./client) — a client row is NOT inserted
+# here; the client module graph scans dsh.client of every installed bundle.
+#
+# Install with plugin_manager / `dsh plugin add <path>`; do not hand-edit the
+# profile's package.json or cordis.patch.yml.
+- insert:
+    - id: study-notes
+      name: 'study-notes'
+      # dataDir: override the default $DSH_HOME/study-notes
+      # config:
+      #   dataDir: ''

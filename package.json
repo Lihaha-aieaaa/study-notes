@@ -1,0 +1,44 @@
+{
+  "name": "study-notes",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "description": "学习笔记：在侧边窗读资料（PDF/PPTX/EPUB 摄取）、框选提问、生成 note 与六个模型工具，FSRS 排复习。",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src/**/*.js",
+    "src/vendor/**/*.LICENSE",
+    "src/vendor/**/*.md",
+    "skills/*.md",
+    "web/*.html",
+    "web/**/*.js",
+    "web/vendor/**",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

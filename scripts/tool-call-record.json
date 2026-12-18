@@ -1,0 +1,1314 @@
+{
+  "generatedAt": "2026-11-08T18:57:49.529Z",
+  "declaredTools": [
+    "study_note_create",
+    "study_note_find",
+    "study_note_open",
+    "study_quiz_start",
+    "study_source_open",
+    "study_pipeline_run",
+    "study_material_order",
+    "study_review_queue",
+    "study_review_record",
+    "study_params",
+    "study_graph_edge",
+    "study_export_md",
+    "study_skill_text"
+  ],
+  "toolCounts": {
+    "study_note_create": 2,
+    "study_note_find": 1,
+    "study_note_open": 1,
+    "study_quiz_start": 1,
+    "study_source_open": 2,
+    "study_pipeline_run": 1,
+    "study_material_order": 1,
+    "study_review_queue": 1,
+    "study_review_record": 1,
+    "study_params": 2,
+    "study_graph_edge": 1,
+    "study_export_md": 1,
+    "study_skill_text": 1
+  },
+  "toolsAllCalled": true,
+  "reviewLogDelta": 1,
+  "host": "/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh",
+  "node": "v24.21.0",
+  "registry": "@deepseek-ai/dsh-tools (ToolRuntime, mode=native)",
+  "schemas": [
+    {
+      "name": "study_note_create",
+      "description": "把一段内容做成 note 并排进推送队列。两种来源二选一：① 用 selectionId 取用户框选的那一段；② 用户用话说「xx 段的 xx 内容做 note」时用 range：给 materialId + 可选页码/段落区间 + 引文片段（quote），一次可以给多张（parts）。参数里没有正文字段，正文一律由选区或引文定位得来。range 默认只返回切分清单、不落库（先说后建），用户点头后再用 confirm=true 同一份参数调用；拆分足够可靠时可以第一次就 confirm=true。段落号按同一页里「按句末标点合并后的自然段」计（不是抽取时的一行）。定位不到会明确报错并说明最接近的段落，不会拿近似段落凑数。要开考用 study_quiz_start。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "knowledgePoint": {
+            "type": "string",
+            "description": "这次切分属于哪个知识点，例如「法拉第电磁感应定律」。库里没有就自动建；每张也可以在自己的 part 里覆盖。"
+          },
+          "selectionId": {
+            "type": "string",
+            "description": "框选来源：选区编号（阅读页框选后由 /study-notes/selection 返回，形如 s-1a2b3c4d5e6f）。省略则用当前活动选区。"
+          },
+          "materialId": {
+            "type": "string",
+            "description": "range 来源：资料编号（16 位十六进制）。给了它就不要再给 selectionId。"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "quote": {
+                  "type": "string",
+                  "description": "这一张对应的原文片段（会逐字核对；至少 4 个非空白字符）。"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "这一张的标题；省略时用知识点 + 定位到的页码/段落。"
+                },
+                "page": {
+                  "type": "integer",
+                  "description": "页码范围起点（1 起）。省略则整本里找。"
+                },
+                "pageEnd": {
+                  "type": "integer",
+                  "description": "页码范围终点；省略等于 page。"
+                },
+                "paraStart": {
+                  "type": "integer",
+                  "description": "段落起点（页内 1 起，仅单页范围时可用）。"
+                },
+                "paraEnd": {
+                  "type": "integer",
+                  "description": "段落终点；省略等于 paraStart。"
+                },
+                "knowledgePoint": {
+                  "type": "string",
+                  "description": "这一张单独的知识点；省略用顶层的。"
+                }
+              },
+              "required": [
+                "quote"
+              ]
+            },
+            "description": "range 来源的切分清单，最多 20 张；每张一条引文，各自核对。"
+          },
+          "form": {
+            "type": "string",
+            "enum": [
+              "quiz",
+              "ask",
+              "summary"
+            ],
+            "default": "quiz",
+            "description": "这些 note 的复习形式：quiz=出题、ask=提问、summary=只总结。默认 quiz。"
+          },
+          "title": {
+            "type": "string",
+            "description": "标题（只用于框选来源的单张）。省略时用知识点名当标题。"
+          },
+          "push": {
+            "type": "boolean",
+            "default": true,
+            "description": "是否立刻排进推送队列（默认是）。false 表示只存档、不排期。"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "range 来源专用：默认 false = 只返回切分清单不落库（先说后建）；true = 真的落库（用户已确认，或拆分足够好直接建）。"
+          }
+        },
+        "required": [
+          "knowledgePoint"
+        ]
+      }
+    },
+    {
+      "name": "study_note_find",
+      "description": "按标题、正文或知识点标签检索已有的 note，返回候选列表（含 noteId 与打开地址）。只检索、不打开；要打开用 study_note_open。三种条件同时给时会取交集。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "标题或正文里的关键词，例如「法拉第」。"
+          },
+          "tag": {
+            "type": "string",
+            "description": "知识点标签精确匹配，例如「天体物理」。"
+          },
+          "form": {
+            "type": "string",
+            "enum": [
+              "quiz",
+              "ask",
+              "summary"
+            ],
+            "description": "只看某一种形式：quiz=出题、ask=提问、summary=只总结。"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 20,
+            "description": "最多返回几张（默认 20，上限 10000）。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_note_open",
+      "description": "在侧边窗打开一张 note（按 noteId，编号来自 study_note_find 或 study_note_create），返回它的正文、来源锚点、配图与同源地址。只打开一张；不存在的编号会明确报错，不会打开别的。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "description": "要打开的 note 编号，形如 n-20261108T020456-9f3a1c。"
+          }
+        },
+        "required": [
+          "noteId"
+        ]
+      }
+    },
+    {
+      "name": "study_quiz_start",
+      "description": "用当前 note 或指定的几张 note 立刻开一轮复习，返回可作答的卡片（题干 / 参考答案 / 来源 / 配图）。只开考，不建 note、不改 note、不重新排期；建 note 用 study_note_create。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "description": "指定一张 note 编号（来自 study_note_find / study_note_create）。"
+          },
+          "tag": {
+            "type": "string",
+            "description": "按知识点标签取要考的 note（给 noteId 时以 noteId 为准）。"
+          },
+          "count": {
+            "type": "integer",
+            "default": 3,
+            "description": "出几张卡片（默认 3，最多 10）。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_source_open",
+      "description": "在侧边窗打开一本资料（.pdf 书 / .pptx 课件 / .epub / .md 笔记），可翻到指定页。给 materialId、文件路径或关键词三选一；关键词匹配到多本时不会替你挑，会列出候选让你确认。只打开资料，不读正文、不建 note。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "description": "已登记资料的编号（16 位十六进制，来自 materials 列表或资料摄取结果）。"
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "当前会话 id：给了就把侧边栏阅读器切到这本书这一页；省略只返回地址、不移动界面。"
+          },
+          "path": {
+            "type": "string",
+            "description": "资料的绝对路径，支持 .pdf / .pptx / .epub / .md / .markdown；没登记过会先登记（只存路径与哈希，不复制文件）。"
+          },
+          "query": {
+            "type": "string",
+            "description": "按书名 / 路径 / 学科 / 年级 / 册次模糊找，例如「八年级下册 数学」。"
+          },
+          "page": {
+            "type": "integer",
+            "description": "要翻到第几页（1 起）。省略则从第一页开始。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_pipeline_run",
+      "description": "把一本资料一次跑完：摄取（按需解析、缓存文字与图）→ 按页切成若干张只总结形式 note（正文是原文，不重写）→ 连图谱（顺序边 + 小标签组）。开工前会先报一行「预计几张、多少钱」，然后接着跑，不等批准。同一本书重复跑不会重复建 note。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "description": "已登记资料的编号；与 path 二选一。"
+          },
+          "path": {
+            "type": "string",
+            "description": "资料的绝对路径；没登记过会先登记（只存路径与哈希，不复制）。"
+          },
+          "targetChars": {
+            "type": "integer",
+            "default": 1200,
+            "description": "一张 note 大约多少字（200–8000，默认 1200）。"
+          },
+          "maxNotes": {
+            "type": "integer",
+            "default": 200,
+            "description": "安全上限（默认 200），不是目标：目标是这一章做完。"
+          },
+          "linkGraph": {
+            "type": "boolean",
+            "default": true,
+            "description": "是否连图谱（顺序边 + 标签边）。默认是。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_material_order",
+      "description": "改资料的阅读顺序（顺序靠标签，不解析文档结构）。给一份资料设顺序（「第三周」/week3/Lecture 5/2024-10-07/数字都认得），或者让两份资料互换顺序；不给要改的内容就只读当前顺序表。改完会读回确认。没设顺序的资料一律排末尾并标「未定位」。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "description": "要改顺序的资料编号（与 query 二选一）。"
+          },
+          "query": {
+            "type": "string",
+            "description": "按书名/路径/学科关键词定位资料；只有唯一匹配才会动，多本会列候选让你确认。"
+          },
+          "order": {
+            "type": "string",
+            "description": "新的顺序位：可以写「第三周」「第3讲」「week3」「Lecture 5」「2024-10-07」，或直接给数字。"
+          },
+          "swapWith": {
+            "type": "string",
+            "description": "要与它互换顺序的另一份资料（资料编号或关键词）。给了这个就不要再给 order。"
+          },
+          "list": {
+            "type": "boolean",
+            "description": "true = 只读当前顺序表，不改任何东西。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_review_queue",
+      "description": "只读：看当前到期的复习队列——**到期多少就列多少，做多少自己决定**（没有每日上限、没有连错减半、没有一天一次）。唯一会少给东西的情况是调用方显式给 `limit`：那时 `truncated=true`，并报出 dueTotal 与 returned 两个数。同一张 note 今天做过的默认跳过（要再做一遍请显式给 redoNoteIds）。**出题类（preset=quiz）只给标题、知识点 tag 与到期时间，不给正文**——照正文念等于先看答案；读材料类（preset=read）才给正文。返回里带四档映射（忘了=1 / 勉强=2 / 会了=3 / 太简单=4）与记分方式。previewDays 可以预演接下来几天每天会到期多少张。这个工具不写任何东西；当前时间由宿主注入，参数里没有时间字段。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "这次最多列几张。不给就全部列出（默认不设上限，到期多少列多少）。"
+          },
+          "redoNoteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "今天已经复习过、但用户明确要求再做一遍的 note 编号（不填就跳过今天做过的）。"
+          },
+          "previewDays": {
+            "type": "integer",
+            "description": "预演未来几天（1–14）：按「今天都答会了」推算每天新增到期数；省略则只给当前队列。"
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "只复习某些知识点根（tag 的第一段）。**用户说「复习凝聚态」就传 scope: \"凝聚态\"；说「A+B 两门」就传 [\"凝聚态\",\"热力学\"]；用户没指定范围就不要传**（不传 = 全部）。多个根取**并集**（只回这些根下的到期，不是全部）。匹配规则是 tag 前缀：tag「凝聚态/电子状态」属于「凝聚态」，但「凝聚态物理」不属于它（不做模糊包含）。重复的根只算一次；**空数组或空串 = 不限（等于不传）**——清空选择通常就是「不限」。传了却某个根一条都没有，会单独写「热力学：0 张」，不静默吞。"
+          },
+          "noteId": {
+            "type": "string",
+            "description": "只看这一张笔记的排期（可选）。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_review_record",
+      "description": "记一次复习：给 noteId 和评分（1=忘了 / 2=勉强 / 3=会了 / 4=太简单），只追加一条复习事件并重算这一张的排期，然后读回核对。评分只认显式动作：先把「我记成 X，对吗」说给用户，等他说「就这个」或点了按钮，再带 confirmed=true 记录。对话里的「还行」「但是……」只是解释，不落库。**记错了可以更正**：把被更正那条事件的 eventId 传进 corrects，会**追加**一条更正事件（旧行保留、不删不改），同一天同一张卡以最后一条为准；回复里会说清「已从 X 改为 Y」。时间由宿主注入，参数里没有时间字段；改写历史、改参数都不在这个工具里。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "description": "哪一张笔记（编号来自 study_note_find / study_review_queue）。"
+          },
+          "grade": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "description": "1=忘了、2=勉强、3=会了、4=太简单（四级，没有第五级）。"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "必填 true：用户已确认过复述给他的评分（没确认就别记，规则见工具说明）。"
+          },
+          "corrects": {
+            "type": "integer",
+            "description": "要更正的那条复习事件 id（来自上一次记录的 eventId）。给了它就走更正：追加一条，不删旧行。"
+          }
+        },
+        "required": [
+          "noteId",
+          "grade",
+          "confirmed"
+        ]
+      }
+    },
+    {
+      "name": "study_params",
+      "description": "看或试算 FSRS 参数。action=get 只读：当前生效版本、所有版本、某一版参数 JSON。action=propose 只试算：拿一套候选参数（或只改 requestRetention/某个权重）重放全部历史，报告会变多少张、示例几条，但**不写任何东西**（不注册版本、不切生效、不动排期）。真正切换参数不在这个工具里。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "get",
+              "propose"
+            ],
+            "default": "get",
+            "description": "get=只读查看；propose=只试算不改库。"
+          },
+          "version": {
+            "type": "string",
+            "description": "get 时看某一版参数的 JSON；省略则看当前生效的。"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "requestRetention": {
+                "type": "number",
+                "description": "目标记忆保持率（0–1，默认 0.9）。"
+              },
+              "maximumInterval": {
+                "type": "number",
+                "description": "最大间隔天数（默认 36500）。"
+              }
+            },
+            "description": "propose 用的候选参数；省略则从当前生效版本出发。"
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "propose 用的 17 个 FSRS 权重；省略则沿用当前生效版本的权重。"
+          },
+          "sampleSize": {
+            "type": "integer",
+            "default": 3,
+            "description": "propose 时最多举几条例子（默认 3）。"
+          }
+        }
+      }
+    },
+    {
+      "name": "study_graph_edge",
+      "description": "改图谱的边（note 之间的关系）。关系只有三类：prerequisite 前置 / derivation 推导 / related 关联（从属与对比不画边：tag 父子、同父兄弟已经说清楚了）。action=add 加一条：from/to/relation/evidence 必填。**依据直接写在 evidence 里，用 [[…]] 写链接就行**：[[正则系综与微正则的区别]]（写它指的是什么，主用法）、[[P.42]] / [[P.42#2]]（页码 / 页码+段）、[[note:标题]]、[[tag:统计力学/系综]]；其中至少要有一个能落地（已有的 note 或存在的页），否则会被判 missing-anchor。解析不到的链接不算错，会标成「尚未创建」（界面画虚链接）——想到但还没写是正常状态。anchorMaterialId / anchorPage 等参数仍可传，但不是必须。如果这条边是用户自己说的，origin 设成 user 只写一句话即可，不用链接。成环一律拒绝并列出环上节点。remove 删一条；retype 改类型（同样要 evidence 且至少一个能落地的链接）；list 列边；undo 用 batchId 整批撤销。每次调用返回一个 batchId。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "enum": [
+              "model",
+              "user"
+            ],
+            "description": "这条边是谁提的：model（你自己）默认必填锚点；user（用户口述）只写一句话就行。默认 model。"
+          },
+          "anchorMaterialId": {
+            "type": "string",
+            "description": "锚点资料 id（模型加边必填）：这条关系的原文出自哪份资料。"
+          },
+          "anchorPage": {
+            "type": "integer",
+            "description": "锚点页码（模型加边必填，从 1 开始）。"
+          },
+          "anchorParaStart": {
+            "type": "integer",
+            "description": "锚点起始段号（可选，能带就带）。"
+          },
+          "anchorParaEnd": {
+            "type": "integer",
+            "description": "锚点结束段号（可选，默认等于起始段）。"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "retype",
+              "list",
+              "undo"
+            ],
+            "description": "add / remove / retype / list / undo。"
+          },
+          "from": {
+            "type": "string",
+            "description": "起点 note 编号（add / remove / retype 必填）。"
+          },
+          "to": {
+            "type": "string",
+            "description": "终点 note 编号（add / remove / retype 必填）。"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "subordinate",
+              "prerequisite",
+              "derivation",
+              "contrast",
+              "related"
+            ],
+            "description": "关系类型：subordinate 从属 / prerequisite 前置 / derivation 推导 / contrast 对比。add / retype 必填；list 时可作过滤。"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "这条关系的依据（add / retype 必填）：哪一页、哪条定理、还是用户原话。为空即拒绝。"
+          },
+          "noteId": {
+            "type": "string",
+            "description": "list 时只列和这张 note 有关的边。"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "list 最多几条（默认 200）。"
+          },
+          "batchId": {
+            "type": "string",
+            "description": "undo 时必填：要撤哪一批（来自上一次调用的返回值）。"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "study_export_md",
+      "description": "把笔记只读导出成一个 .md 文件夹，给 Obsidian 直接打开看（一个 note 一个文件，文件名就是标题）。note↔note 的 `[[标题]]` 原样保留、在 Obsidian 里点得动；页码链接 `[[P.42]]` **原样保留**（页不是 .md 文件，Obsidian 里显示成未创建的链接），不生成占位文件、不改写文字；还没创建的 note 链接也原样保留（虚链接）。每份文件带 frontmatter（id / tags / 来源资料与页码 / 创建时间 / 版本）。**单向快照**：不双向同步、不监听文件、不回写库；同样内容重复导出结果一致（只有 exported_at 会变）。outDir 省略时写到数据目录下的 export/ 里。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "outDir": {
+            "type": "string",
+            "description": "输出目录（绝对路径，或相对数据目录）。省略时用 <数据目录>/export。"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "study_skill_text",
+      "description": "取「本会话学习模式」的 skill 内容。**不给 part 时返回技能目录**（四篇各一行：什么时候用 + 怎么取全文，加三条跨篇硬红线）——目录只有几百字，看到哪条规矩要用，再按篇名取全文。给 part 则返回那一篇的全文：explain（讲解）/ quiz（出题）/ split（拆分）/ graph（图谱）/ subject（当前学科的补充）。学习模式关闭时返回空串（普通编程会话不受影响），此时不要照着 skill 办事。单篇超过上限时会给出实际字数与截断位置，不会静默截断。参数 sessionId 用当前会话 id；不给就按空会话处理（等于关闭）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "当前会话 id（学习模式按会话存；省略等于关闭）。"
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "explain",
+              "quiz",
+              "split",
+              "graph",
+              "subject"
+            ],
+            "description": "要取哪一篇的全文；不给就回技能目录。subject = 当前学科的补充。"
+          }
+        },
+        "required": []
+      }
+    }
+  ],
+  "pipelineLog": [
+    "预计 1 张 note（21 字，每张约 200 字，约 173 token 量级）；本轮切分不调模型，实际花费 0 元。"
+  ],
+  "calls": [
+    {
+      "seq": 1,
+      "name": "study_note_create",
+      "arguments": {
+        "knowledgePoint": "法拉第电磁感应定律",
+        "selectionId": "s-12fbff6c6bda",
+        "form": "quiz"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "已建 1 张 note（来源：框选）。\n\n- 法拉第电磁感应定律（n-20261108T185749Z-a25ee3） · P.1 · 55 字 + 1 张图\n  引文：感应电动势 $\\varepsilon = -\\dfrac{d\\Phi}{dt}$…\n  打开：/study-notes/note/n-20261108T185749Z-a25ee3"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "action": "create",
+        "created": 1,
+        "verified": true,
+        "message": "已建 1 张 note（来源：框选）。",
+        "notes": [
+          {
+            "noteId": "n-20261108T185749Z-a25ee3",
+            "title": "法拉第电磁感应定律",
+            "form": "quiz",
+            "tags": [
+              "法拉第电磁感应定律"
+            ],
+            "chars": 55,
+            "source": {
+              "page": 1,
+              "pageEnd": 1,
+              "paraStart": 2,
+              "paraEnd": 2,
+              "path": null,
+              "materialId": "7c8e66bb34bbf401",
+              "selectionId": "s-12fbff6c6bda",
+              "label": "P.1"
+            },
+            "quote": "感应电动势 $\\varepsilon = -\\dfrac{d\\Phi}{dt}$，负号表示阻碍磁通变化。[图]",
+            "where": "P.1",
+            "quoteVerified": true,
+            "images": [
+              {
+                "ref": "7c8e66bb34bbf401/fig-001.png",
+                "url": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png"
+              }
+            ],
+            "push": {
+              "scheduled": true,
+              "due": "2026-11-08T18:57:49.488Z",
+              "preset": "quiz"
+            },
+            "url": "/study-notes/note/n-20261108T185749Z-a25ee3"
+          }
+        ],
+        "noteId": "n-20261108T185749Z-a25ee3",
+        "title": "法拉第电磁感应定律",
+        "form": "quiz",
+        "tags": [
+          "法拉第电磁感应定律"
+        ],
+        "chars": 52,
+        "source": {
+          "page": 1,
+          "pageEnd": 1,
+          "paraStart": 2,
+          "paraEnd": 2,
+          "path": null,
+          "materialId": "7c8e66bb34bbf401",
+          "selectionId": "s-12fbff6c6bda",
+          "label": "P.1"
+        },
+        "images": [
+          {
+            "ref": "7c8e66bb34bbf401/fig-001.png",
+            "url": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png"
+          }
+        ],
+        "push": {
+          "scheduled": true,
+          "due": "2026-11-08T18:57:49.488Z",
+          "preset": "quiz"
+        },
+        "url": "/study-notes/note/n-20261108T185749Z-a25ee3"
+      }
+    },
+    {
+      "seq": 2,
+      "name": "study_note_create",
+      "arguments": {
+        "knowledgePoint": "失效选区",
+        "selectionId": "s-does-not-exist"
+      },
+      "isError": true,
+      "error": "选区已失效，请重新框选",
+      "content": [
+        {
+          "type": "text",
+          "text": "Error: 选区已失效，请重新框选"
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "name": "study_note_find",
+      "arguments": {
+        "query": "法拉第"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "找到 1 张 note：\n- 法拉第电磁感应定律（n-20261108T185749Z-a25ee3） · P.1 · 法拉第电磁感应定律"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "count": 1,
+        "returned": 1,
+        "total": 1,
+        "truncated": false,
+        "summary": "共 1 张，全部显示",
+        "notes": [
+          {
+            "noteId": "n-20261108T185749Z-a25ee3",
+            "title": "法拉第电磁感应定律",
+            "form": "quiz",
+            "tags": [
+              "法拉第电磁感应定律"
+            ],
+            "source": "P.1",
+            "updatedAt": "2026-11-08T18:57:49.488Z",
+            "url": "/study-notes/note/n-20261108T185749Z-a25ee3"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 4,
+      "name": "study_note_open",
+      "arguments": {
+        "noteId": "n-20261108T185749Z-a25ee3"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "已打开「法拉第电磁感应定律」 · P.1\n\n感应电动势 $\\varepsilon = -\\dfrac{d\\Phi}{dt}$，负号表示阻碍磁通变化。[图]\n\n配图：选择性必修第二册 · P.1\n这张图在讲什么：Speed formula\n地址：/study-notes/assets/7c8e66bb34bbf401/fig-001.png\n\n地址：/study-notes/note/n-20261108T185749Z-a25ee3"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "noteId": "n-20261108T185749Z-a25ee3",
+        "title": "法拉第电磁感应定律",
+        "body": "感应电动势 $\\varepsilon = -\\dfrac{d\\Phi}{dt}$，负号表示阻碍磁通变化。[图]",
+        "form": "quiz",
+        "tags": [
+          "法拉第电磁感应定律"
+        ],
+        "source": {
+          "path": null,
+          "page": 1,
+          "pageEnd": 1,
+          "materialId": "7c8e66bb34bbf401",
+          "paraStart": 2,
+          "paraEnd": 2,
+          "selectionId": "s-12fbff6c6bda",
+          "label": "P.1",
+          "pages": "P.1"
+        },
+        "images": [
+          {
+            "ref": "7c8e66bb34bbf401/fig-001.png",
+            "url": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png"
+          }
+        ],
+        "figures": [
+          {
+            "ref": "7c8e66bb34bbf401/fig-001.png",
+            "url": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png",
+            "caption": "选择性必修第二册 · P.1",
+            "gloss": "Speed formula",
+            "glossSource": "page-text",
+            "genui": {
+              "type": "image",
+              "src": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png",
+              "alt": "资料图",
+              "caption": "选择性必修第二册 · P.1"
+            }
+          }
+        ],
+        "url": "/study-notes/note/n-20261108T185749Z-a25ee3"
+      }
+    },
+    {
+      "seq": 5,
+      "name": "study_quiz_start",
+      "arguments": {
+        "noteId": "n-20261108T185749Z-a25ee3"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "开考：1 张卡片（轮次 q-20261108T185749Z）\n\n### 1. 不看原文，用自己的话讲清「法拉第电磁感应定律」：关键量是什么、关系怎么写、什么情况下用。\n知识点：法拉第电磁感应定律\n来源：P.1"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "roundId": "q-20261108T185749Z",
+        "noteCount": 1,
+        "cards": [
+          {
+            "index": 1,
+            "noteId": "n-20261108T185749Z-a25ee3",
+            "kind": "recall",
+            "prompt": "不看原文，用自己的话讲清「法拉第电磁感应定律」：关键量是什么、关系怎么写、什么情况下用。",
+            "answer": "感应电动势 $\\varepsilon = -\\dfrac{d\\Phi}{dt}$，负号表示阻碍磁通变化。[图]",
+            "hint": "知识点：法拉第电磁感应定律",
+            "source": {
+              "path": null,
+              "pages": "P.1",
+              "label": "P.1"
+            },
+            "images": [
+              {
+                "ref": "7c8e66bb34bbf401/fig-001.png",
+                "url": "/study-notes/assets/7c8e66bb34bbf401/fig-001.png"
+              }
+            ],
+            "setId": "q-20261108T185749Z-923595"
+          }
+        ],
+        "sets": [
+          {
+            "id": "q-20261108T185749Z-923595",
+            "noteId": "n-20261108T185749Z-a25ee3",
+            "noteRev": 1
+          }
+        ]
+      }
+    },
+    {
+      "seq": 6,
+      "name": "study_source_open",
+      "arguments": {
+        "query": "物理"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "选择性必修第二册\n地址：/study-notes/reader?material=7c8e66bb34bbf401"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "materialId": "7c8e66bb34bbf401",
+        "title": "选择性必修第二册",
+        "format": "pdf",
+        "status": "parsed",
+        "page": null,
+        "pageCount": 2,
+        "parsed": true,
+        "dataUrl": "/study-notes/material/7c8e66bb34bbf401",
+        "url": "/study-notes/reader?material=7c8e66bb34bbf401",
+        "message": "选择性必修第二册",
+        "openRequest": false
+      }
+    },
+    {
+      "seq": 7,
+      "name": "study_source_open",
+      "arguments": {
+        "materialId": "7c8e66bb34bbf401",
+        "page": 2
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "选择性必修第二册 · P.2\n地址：/study-notes/reader?material=7c8e66bb34bbf401&page=2"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "materialId": "7c8e66bb34bbf401",
+        "title": "选择性必修第二册",
+        "format": "pdf",
+        "status": "parsed",
+        "page": 2,
+        "pageCount": 2,
+        "parsed": true,
+        "dataUrl": "/study-notes/material/7c8e66bb34bbf401",
+        "url": "/study-notes/reader?material=7c8e66bb34bbf401&page=2",
+        "message": "选择性必修第二册 · P.2",
+        "openRequest": false
+      }
+    },
+    {
+      "seq": 8,
+      "name": "study_material_order",
+      "arguments": {
+        "list": true
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "当前资料顺序（未设顺序的排末尾，标「未定位」）。\n1. 地理图册 · 未定位\n2. 选择性必修第二册 · 未定位"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "action": "list",
+        "verified": true,
+        "message": "当前资料顺序（未设顺序的排末尾，标「未定位」）。",
+        "changed": [],
+        "order": [
+          {
+            "position": 1,
+            "materialId": "ab47ac83b9f7c7b4",
+            "title": "地理图册",
+            "path": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/books/地理图册.pdf",
+            "order": {
+              "key": null,
+              "label": "未定位",
+              "kind": null,
+              "source": null,
+              "missing": true,
+              "setAt": null
+            }
+          },
+          {
+            "position": 2,
+            "materialId": "7c8e66bb34bbf401",
+            "title": "选择性必修第二册",
+            "path": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/books/物理/选择性必修第二册.pdf",
+            "order": {
+              "key": null,
+              "label": "未定位",
+              "kind": null,
+              "source": null,
+              "missing": true,
+              "setAt": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "name": "study_graph_edge",
+      "arguments": {
+        "action": "list"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "共 0 条边。"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "action": "list",
+        "batchId": "b-20261108185749-9650b6",
+        "verified": true,
+        "changed": 0,
+        "edges": [],
+        "message": "共 0 条边。"
+      }
+    },
+    {
+      "seq": 10,
+      "name": "study_export_md",
+      "arguments": {
+        "outDir": "export-verify"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "导出 1 个 note 文件 + 1 个题目文件到 /var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749：可点 note 链接 0 条、页链接 0 条（在 Obsidian 中不可跳转）、指向未创建目标 0 条（原样保留）。只读导出，不做同步。 目录：/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "outDir": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749",
+        "files": 2,
+        "noteFiles": 1,
+        "clickableLinks": 0,
+        "pageLinks": 0,
+        "pendingLinks": 0,
+        "written": [
+          {
+            "id": "n-20261108T185749Z-a25ee3",
+            "file": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749/法拉第电磁感应定律.md"
+          },
+          {
+            "id": "q-afa1b7105941",
+            "file": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749/题目/q-afa1b7105941.md"
+          }
+        ],
+        "message": "导出 1 个 note 文件 + 1 个题目文件到 /var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749：可点 note 链接 0 条、页链接 0 条（在 Obsidian 中不可跳转）、指向未创建目标 0 条（原样保留）。只读导出，不做同步。 目录：/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/data/export-verify/export-20261108185749"
+      }
+    },
+    {
+      "seq": 11,
+      "name": "study_skill_text",
+      "arguments": {
+        "sessionId": "verify-tools"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "本会话没开学习模式：注入为空。要开就在阅读器设置里打开「本会话：学习模式」。"
+        }
+      ],
+      "value": {
+        "enabled": false,
+        "subject": "general",
+        "subjectLabel": "通用",
+        "part": "",
+        "chars": 0,
+        "truncated": false,
+        "cutAt": -1,
+        "cutLine": -1,
+        "text": "",
+        "availableParts": [],
+        "note": "本会话没开学习模式：注入为空。要开就在阅读器设置里打开「本会话：学习模式」。"
+      }
+    },
+    {
+      "seq": 12,
+      "name": "study_pipeline_run",
+      "arguments": {
+        "materialId": "7c8e66bb34bbf401",
+        "targetChars": 200
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "预计 1 张 note（21 字，每张约 200 字，约 173 token 量级）；本轮切分不调模型，实际花费 0 元。\n\n选择性必修第二册（2 页）· 新建 1 张 note"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "estimateLine": "预计 1 张 note（21 字，每张约 200 字，约 173 token 量级）；本轮切分不调模型，实际花费 0 元。",
+        "estimate": {
+          "notes": 1,
+          "chars": 21,
+          "estTokensIn": 13,
+          "estTokensOut": 160,
+          "estTokens": 173,
+          "estCny": 0,
+          "line": "预计 1 张 note（21 字，每张约 200 字，约 173 token 量级）；本轮切分不调模型，实际花费 0 元。"
+        },
+        "material": {
+          "id": "7c8e66bb34bbf401",
+          "title": "选择性必修第二册",
+          "path": "/var/folders/9m/m5fkk2yd0kx9z6dflbcc98vw0000gn/T/study-notes-verify-22bWEU/books/物理/选择性必修第二册.pdf",
+          "format": "pdf",
+          "pageCount": 2,
+          "unit": "page",
+          "fromCache": true,
+          "status": "parsed"
+        },
+        "figures": {
+          "found": 3,
+          "extracted": 2,
+          "distinctLabels": 2,
+          "collision": false,
+          "detail": null
+        },
+        "notes": {
+          "created": 1,
+          "skipped": 0,
+          "ids": [
+            "n-20261108T185749Z-e2646d"
+          ]
+        },
+        "graph": {
+          "edges": 0,
+          "sequence": 0,
+          "tags": []
+        }
+      }
+    },
+    {
+      "seq": 13,
+      "name": "study_review_queue",
+      "arguments": {
+        "previewDays": 3
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "范围：全部（tag 前缀匹配）｜当前到期 2 张，这次列出 2 张，还有 0 张没列（宿主时间 2026-11-08T18:57:49.523Z，参数版本 fsrs-4.5-default）。\n\n1. 法拉第电磁感应定律 · 法拉第电磁感应定律 · 已到期 2026-11-08T18:57:49.488Z · quiz\n   请按出题 skill 出题：先出题、等用户答、再按四档记分；不要先把这张 note 念出来。\n2. 选择性必修第二册 · P.1–2 · 物理 / 选择性必修2 · 未排期（新） · read\n   正文：Speed formula[图]\n[公式]\nend of page[图]\n\n[图]\n\n判分：忘了=1 / 勉强=2 / 会了=3 / 太简单=4；用户答完之后调 study_review_record，noteId + grade + confirmed=true；没确认过就别记。\n\n按「今天都答会了」预演：\n  2026-11-08 · 0 张\n  2026-11-09 · 0 张\n  2026-11-10 · 0 张"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "readOnly": true,
+        "dueTotal": 2,
+        "scope": {
+          "value": null,
+          "roots": [],
+          "text": "范围：全部",
+          "matched": 2,
+          "rule": "tag 段前缀匹配（「凝聚态/电子状态」属于「凝聚态」；「凝聚态物理」不属于），多个根取并集",
+          "note": null,
+          "emptyRoots": []
+        },
+        "now": "2026-11-08T18:57:49.523Z",
+        "paramsVersion": "fsrs-4.5-default",
+        "day": "2026-11-08",
+        "dueCount": 2,
+        "returnedCount": 2,
+        "truncated": false,
+        "limit": 2,
+        "remaining": 0,
+        "reason": "到期 2 张，全部列出（做多少自己决定）",
+        "skippedToday": [],
+        "consecutiveLapses": 0,
+        "carryOver": {
+          "carried": 0,
+          "note": "今天没有未完成的，明天照常"
+        },
+        "grading": {
+          "how": "用户答完之后调 study_review_record，noteId + grade + confirmed=true；没确认过就别记。",
+          "scale": [
+            {
+              "grade": 1,
+              "label": "忘了"
+            },
+            {
+              "grade": 2,
+              "label": "勉强"
+            },
+            {
+              "grade": 3,
+              "label": "会了"
+            },
+            {
+              "grade": 4,
+              "label": "太简单"
+            }
+          ]
+        },
+        "notes": [
+          {
+            "noteId": "n-20261108T185749Z-a25ee3",
+            "title": "法拉第电磁感应定律",
+            "tags": [
+              "法拉第电磁感应定律"
+            ],
+            "due": "2026-11-08T18:57:49.488Z",
+            "overdue": true,
+            "preset": "quiz",
+            "stability": 0,
+            "difficulty": 0,
+            "reviews": 0,
+            "redoneToday": false,
+            "ask": "请按出题 skill 出题：先出题、等用户答、再按四档记分；不要先把这张 note 念出来。"
+          },
+          {
+            "noteId": "n-20261108T185749Z-e2646d",
+            "title": "选择性必修第二册 · P.1–2",
+            "tags": [
+              "物理",
+              "选择性必修2"
+            ],
+            "due": null,
+            "overdue": false,
+            "preset": "read",
+            "stability": 0,
+            "difficulty": 0,
+            "reviews": 0,
+            "redoneToday": false,
+            "body": "Speed formula[图]\n[公式]\nend of page[图]\n\n[图]"
+          }
+        ],
+        "preview": [
+          {
+            "day": "2026-11-08",
+            "count": 0
+          },
+          {
+            "day": "2026-11-09",
+            "count": 0
+          },
+          {
+            "day": "2026-11-10",
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "seq": 14,
+      "name": "study_params",
+      "arguments": {
+        "action": "get"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "当前生效 fsrs-4.5-default：保持率 0.9、最大间隔 36500 天。\n- fsrs-4.5-default（生效中） · 保持率 0.9 · 登记于 2026-11-08T18:57:49.523Z"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "action": "get",
+        "wrote": false,
+        "activeVersion": "fsrs-4.5-default",
+        "versions": [
+          {
+            "version": "fsrs-4.5-default",
+            "label": "内置默认（FSRS-4.5）",
+            "createdAt": "2026-11-08T18:57:49.523Z",
+            "requestRetention": 0.9,
+            "maximumInterval": 36500
+          }
+        ],
+        "params": {
+          "version": "fsrs-4.5-default",
+          "params": {
+            "requestRetention": 0.9,
+            "maximumInterval": 36500,
+            "w": [
+              0.4872,
+              1.4003,
+              3.7145,
+              13.8206,
+              5.1618,
+              1.2298,
+              0.8975,
+              0.031,
+              1.6474,
+              0.1367,
+              1.0461,
+              2.1072,
+              0.0793,
+              0.3246,
+              1.587,
+              0.2272,
+              2.8755
+            ]
+          },
+          "label": "内置默认（FSRS-4.5）",
+          "createdAt": "2026-11-08T18:57:49.523Z"
+        },
+        "message": "当前生效 fsrs-4.5-default：保持率 0.9、最大间隔 36500 天。"
+      }
+    },
+    {
+      "seq": 15,
+      "name": "study_params",
+      "arguments": {
+        "action": "get"
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "当前生效 fsrs-4.5-default：保持率 0.9、最大间隔 36500 天。\n- fsrs-4.5-default（生效中） · 保持率 0.9 · 登记于 2026-11-08T18:57:49.523Z"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "action": "get",
+        "wrote": false,
+        "activeVersion": "fsrs-4.5-default",
+        "versions": [
+          {
+            "version": "fsrs-4.5-default",
+            "label": "内置默认（FSRS-4.5）",
+            "createdAt": "2026-11-08T18:57:49.523Z",
+            "requestRetention": 0.9,
+            "maximumInterval": 36500
+          }
+        ],
+        "params": {
+          "version": "fsrs-4.5-default",
+          "params": {
+            "requestRetention": 0.9,
+            "maximumInterval": 36500,
+            "w": [
+              0.4872,
+              1.4003,
+              3.7145,
+              13.8206,
+              5.1618,
+              1.2298,
+              0.8975,
+              0.031,
+              1.6474,
+              0.1367,
+              1.0461,
+              2.1072,
+              0.0793,
+              0.3246,
+              1.587,
+              0.2272,
+              2.8755
+            ]
+          },
+          "label": "内置默认（FSRS-4.5）",
+          "createdAt": "2026-11-08T18:57:49.523Z"
+        },
+        "message": "当前生效 fsrs-4.5-default：保持率 0.9、最大间隔 36500 天。"
+      }
+    },
+    {
+      "seq": 16,
+      "name": "study_review_record",
+      "arguments": {
+        "noteId": "n-20261108T185749Z-a25ee3",
+        "grade": 3,
+        "confirmed": true
+      },
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "已记录：会了（3）· n-20261108T185749Z-a25ee3\n时间 2026-11-08T18:57:49.528Z（宿主注入）· 参数版本 fsrs-4.5-default\n下次到期 2026-11-12T18:57:49.528Z\n读回核对通过（事件已在流水里，锚点与排期一致）。"
+        }
+      ],
+      "value": {
+        "ok": true,
+        "verified": true,
+        "noteId": "n-20261108T185749Z-a25ee3",
+        "grade": 3,
+        "gradeLabel": "会了",
+        "at": "2026-11-08T18:57:49.528Z",
+        "paramsVersion": "fsrs-4.5-default",
+        "eventId": 1,
+        "before": {
+          "stability": 0,
+          "difficulty": 0,
+          "due": "2026-11-08T18:57:49.488Z",
+          "lastGrade": null,
+          "reviews": 0,
+          "lapses": 0,
+          "preset": "quiz",
+          "lastReviewAt": null,
+          "paramsVersion": null
+        },
+        "after": {
+          "stability": 3.7145,
+          "difficulty": 5.1618,
+          "due": "2026-11-12T18:57:49.528Z",
+          "lastGrade": 3,
+          "reviews": 1,
+          "lapses": 0,
+          "preset": "quiz",
+          "lastReviewAt": "2026-11-08T18:57:49.528Z",
+          "paramsVersion": "fsrs-4.5-default"
+        },
+        "nextDue": "2026-11-12T18:57:49.528Z",
+        "corrected": false,
+        "corrects": 0,
+        "previousGrade": 0,
+        "message": "记下了：会了，下次 2026-11-12T18:57:49.528Z（内置默认（FSRS-4.5））。"
+      }
+    }
+  ]
+}
