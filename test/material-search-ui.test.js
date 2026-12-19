@@ -16,7 +16,7 @@ function component(request) {
     useEffect(fn) { const i = cursor++; if (!(i in slots)) { slots[i] = true; cleanup.push(fn()) } },
   }
   const h = (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter(Boolean) })
-  const render = new Function('React', 'h', 'useStudyText', 'getJson', 'miniBtn', `${source.slice(start, end)}; return MaterialSearch`)(React, h, () => ({ t: (key, ...args) => [key, ...args].join(':') }), request, {})
+  const render = new Function('React', 'h', 'useStudyText', 'getJson', `${source.slice(start, end)}; return MaterialSearch`)(React, h, () => ({ t: (key, ...args) => [key, ...args].join(':') }), request)
   return { render(props) { cursor = 0; return render(props) }, unmount() { cleanup.forEach(fn => fn?.()) } }
 }
 function find(node, predicate) {
@@ -100,4 +100,22 @@ test('next/previous and Enter traverse all occurrences and wrap without another 
   input(search.render(props)).props.onKeyDown({ key: 'Enter', shiftKey: true, preventDefault() {} })
   assert.deepEqual(opened, [[3, 0], [3, 1], [8, 0], [3, 0], [8, 0]])
   assert.equal(requests, 1)
+})
+
+test('repeated submission while waiting runs one search and an edited query can start immediately', async () => {
+  const pending = []
+  const opened = []
+  const search = component(url => new Promise(resolve => pending.push({ url, resolve })))
+  const props = { materialId: 'A', onNavigate: item => { if (item) opened.push(item.page) } }
+  input(search.render(props)).props.onChange({ target: { value: 'first' } })
+  const first = submit(search.render(props))
+  const repeated = submit(search.render(props))
+  assert.equal(pending.length, 1)
+  input(search.render(props)).props.onChange({ target: { value: 'second' } })
+  const second = submit(search.render(props))
+  assert.equal(pending.length, 2)
+  pending[1].resolve(result('A', 7))
+  pending[0].resolve(result('A', 1))
+  await Promise.all([first, repeated, second])
+  assert.deepEqual(opened, [7])
 })

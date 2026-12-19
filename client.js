@@ -1351,6 +1351,9 @@ window.__ModuleLoader__.load({
         --sn-region-bg: #e9effb;
         --sn-region-line: #2f5fa8;
         /* PDF 画布底：白纸黑字，深色下也只换“桌面”不换纸 */
+        --sn-slide-bg: #ffffff;
+        --sn-slide-ink: #171b20;
+        --sn-reader-scheme: light;
         --sn-pdf-bg: #e6e4df;
         --sn-pdf-placeholder: rgb(207 209 212);
         --sn-radius: 10px;
@@ -1391,6 +1394,9 @@ window.__ModuleLoader__.load({
         --sn-graph-dot: #2a2824;
         --sn-region-bg: #201f1c;
         --sn-region-line: #34322d;
+        --sn-slide-bg: #ffffff;
+        --sn-slide-ink: #171b20;
+        --sn-reader-scheme: dark;
         --sn-pdf-bg: #14130f;
         --sn-pdf-placeholder: rgb(65 67 71);
         --sn-shadow: 0 1px 2px rgba(0, 0, 0, .35);
@@ -1410,6 +1416,9 @@ window.__ModuleLoader__.load({
           --sn-warn: #d9a441;
           --sn-danger: #e08379;
           --sn-ok: #7fc3a0;
+          --sn-slide-bg: #ffffff;
+          --sn-slide-ink: #171b20;
+          --sn-reader-scheme: dark;
           --sn-pdf-bg: #14130f;
           --sn-pdf-placeholder: rgb(65 67 71);
           --sn-shadow: 0 1px 2px rgba(0, 0, 0, .35);
@@ -1447,6 +1456,52 @@ window.__ModuleLoader__.load({
         background: var(--sn-brand-soft); opacity: .5; }
       .sn-gframe-label { position: absolute; font-size: 11px; color: var(--sn-ink2); white-space: nowrap; }
       .sn-edge-label { font-size: 10.5px; fill: var(--sn-ink2); }
+      .sn-reader { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; color-scheme: var(--sn-reader-scheme); }
+      .sn-study-bar, .sn-pdf-ctl { display: flex; align-items: center; flex: none; flex-wrap: wrap;
+        font-size: 12px; line-height: 1.5; gap: 4px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+      .sn-study-bar { gap: 8px; background: var(--sn-card); border-bottom: 1px solid var(--sn-line); }
+      .sn-study-bar label, .sn-study-switch { display: inline-flex; align-items: center; gap: 6px; }
+      .sn-study-bar label { color: var(--sn-ink2); min-width: 0; flex: 1 1 auto; }
+      .sn-study-bar select { font: inherit; color: var(--sn-ink); background: var(--sn-card);
+        border: 1px solid var(--sn-line); border-radius: 6px; padding: 2px 4px; min-width: 0; cursor: pointer; }
+      .sn-study-switch { font: inherit; font-weight: 600; color: var(--sn-ink); border: 0;
+        padding: 4px 0; background: transparent; cursor: pointer; }
+      .sn-study-switch::after { content: ""; width: 24px; height: 14px; border-radius: 1em;
+        background: radial-gradient(circle at 7px center, var(--sn-card) 5px, transparent 6px) var(--sn-ink3); }
+      .sn-study-switch[aria-pressed="true"]::after { background-color: var(--sn-brand);
+        background-position: 10px center; }
+      .sn-study-bar .sn-muted { margin-left: auto; }
+      .sn-reader :is(button, select, input):focus-visible { outline: 2px solid var(--sn-brand); outline-offset: -1px; }
+      .sn-pdf-ctl { justify-content: space-between; }
+      .sn-pdf-ctl button { display: inline-flex; align-items: center; justify-content: center; min-width: 26px;
+        height: 26px; padding: 0 6px; border-radius: 6px; background: transparent; border: 0;
+        color: var(--sn-ink); cursor: pointer; font: inherit; font-weight: 500; white-space: nowrap; }
+      .sn-pdf-ctl button:disabled { color: var(--sn-ink3); opacity: .55; cursor: default; }
+      .sn-pdf-ctl button:enabled:hover { background: var(--sn-card); color: var(--sn-brand); }
+      .sn-pdf-ctl button[data-pdf-mode] { gap: 4px; padding-inline-start: 2px; color: var(--sn-brand-ink); }
+      .sn-pdf-ctl button:has(>svg:only-child):not([data-pdf-mode]) { padding: 0; }
+      .sn-page-nav, .sn-zoom, .sn-page-number { display: inline-flex; align-items: center; gap: 2px; }
+      .sn-page-number { gap: 4px; white-space: nowrap; }
+      .sn-page-number input { box-sizing: border-box; width: 5ch; min-width: 3em; appearance: textfield;
+        padding: 2px; font: inherit; color: var(--sn-ink); background: var(--sn-card); text-align: center;
+        border: 1px solid var(--sn-line); border-radius: 6px; }
+      .sn-page-number input::-webkit-inner-spin-button { appearance: none; }
+      .sn-zoom { margin-left: auto; }
+      .sn-zoom [data-pdf-zoom-label] { min-width: 5ch; text-align: center; }
+      .sn-zoom::after { content: ""; width: 1px; height: 1.2em; background: var(--sn-line); }
+      .sn-zoom [data-pdf-fit] { order: 1; }
+      .sn-pptx-stage { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--sn-pdf-bg);
+        display: flex; flex-direction: column; padding: 8px; }
+      .sn-pptx-sheet { position: relative; container-type: inline-size; flex: none; width: 100%; margin: auto;
+        background: var(--sn-slide-bg); color: var(--sn-slide-ink); overflow: hidden;
+        box-shadow: 0 1px 4px color-mix(in srgb, var(--sn-ink) 12%, transparent); }
+      .sn-pptx-flow { box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;
+        padding: 20px; font-size: var(--sn-font); overflow-wrap: anywhere; }
+      .sn-pptx-flow [data-pptx-shape="title"] { font-size: 19px; }
+      .sn-pptx-flow img { align-self: center; max-width: 100%; }
+      .sn-pptx-sheet .missing { display: grid; place-items: center; color: var(--sn-ink2); background: var(--sn-card); }
+      .sn-pptx-empty { display: grid; gap: 8px; justify-items: center; margin: auto; padding: 16px; }
+      .sn-reader-loading { align-self: center; margin: auto; color: var(--sn-ink2); font-size: 13px; }
       /* PDF 画布区域：只换“桌面”与边框，纸面（canvas 内容）原样，绝不反色。 */
       .sn-pdf-scroll { overflow-anchor: none; background: var(--sn-pdf-bg); border: 1px solid var(--sn-line); border-radius: var(--sn-radius); }
       .sn-pdf-scroll [data-pdf-page-frame] { background: var(--sn-pdf-placeholder); }
@@ -1511,19 +1566,30 @@ window.__ModuleLoader__.load({
         border-radius: 8px; background: transparent; color: inherit; font: inherit; padding: 6px 8px; }
       /* 块编辑器：高度跟着内容走（auto-grow），绝不出现「内容被切一刀」的观感。 */
       /* 单编辑器（CodeMirror）：跟正文同一套字体与留白，不抢视觉 */
-      .sn-cm .cm-editor { font-family: inherit; font-size: inherit; line-height: 1.8;
-        border: 1px solid var(--sn-line); border-radius: 8px; padding: 8px 10px;
-        background: var(--sn-card); }
-      .sn-cm .cm-editor.cm-focused { outline: 2px solid var(--sn-brand); outline-offset: -1px; }
-      .sn-cm .cm-content { padding: 0; }
-      .sn-cm .cm-scroller { font-family: inherit; }
+      .sn-cm .cm-editor { font: inherit; color: inherit; background: transparent; }
+      .sn-cm .cm-editor.cm-focused { outline: none; }
+      .sn-cm .cm-content { padding: 0; caret-color: var(--sn-ink); }
+      .sn-cm .cm-scroller { font: inherit; }
+      .sn-cm .cm-line { padding-inline: 0; }
+      .sn-cm .cm-activeLine { background: transparent; }
+      .sn-cm .cm-focused .cm-activeLine { background: color-mix(in srgb, var(--sn-brand) 8%, transparent); }
+      .sn-cm .cm-cursor { border-left-color: var(--sn-ink); }
       .sn-cm .cm-gutters { display: none; }
       .sn-textarea { min-height: 0; resize: vertical; line-height: 1.7; overflow: hidden; }
       .sn-material-search { padding: 4px; flex: 0 0 auto; min-width: 0; border-top: 1px solid var(--sn-line); }
-      .sn-material-search form { display: flex; gap: 4px; align-items: center; }
-      .sn-material-search .sn-input { flex: 1 1 0; width: 0; min-width: 0; padding: 3px 6px; font-size: 12px; line-height: 20px; }
-      .sn-material-search button { flex: 0 0 auto; padding: 2px 6px; min-width: 26px; line-height: 22px; }
-      .sn-search-count { flex: 0 0 auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .sn-material-search form { display: flex; align-items: center; gap: 2px; padding: 1px 2px;
+        border: 1px solid var(--sn-line); border-radius: 8px; background: var(--sn-card); }
+      .sn-material-search:focus-within form { border-color: var(--sn-accent); }
+      .sn-material-search .sn-input { flex: 1 1 0; width: 0; min-width: 0; border: 0; padding: 3px 2px;
+        outline: none; font-size: 13px; line-height: 20px; }
+      .sn-material-search .sn-input::-webkit-search-cancel-button { display: none; }
+      .sn-material-search button { flex: none; display: grid; place-items: center; width: 26px; height: 26px;
+        padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--sn-ink2); cursor: pointer; }
+      .sn-material-search button:disabled { opacity: .45; cursor: default; }
+      .sn-material-search button:enabled:hover { background: var(--sn-brand-soft); color: var(--sn-accent); }
+      .sn-material-search button:focus-visible { outline: 2px solid var(--sn-accent); outline-offset: -2px; }
+      .sn-search-count { flex: none; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .sn-search-count:not(:empty) { padding: 0 8px 0 4px; margin-right: 2px; border-right: 1px solid var(--sn-line); }
       .sn-search-message { font-size: 12px; overflow-wrap: anywhere; }
       .sn-section { margin-top: 18px; }
       .sn-section > h3 { font-size: 13px; margin: 0 0 6px; }
@@ -2328,18 +2394,53 @@ window.__ModuleLoader__.load({
      * `wiki-link`) and code, which would otherwise inherit the panel's UI font.
      */
     const MARKDOWN_CSS = `
-      .sn-md, .sn-note-measure { font-size: 13.5px; }
+      .sn-md, .sn-note-measure { font-size: var(--sn-font); }
+      .sn-note-toolbar .sn-row { flex-wrap: nowrap; }
+      .sn-note-toolbar .sn-btn { font-size: 13px; white-space: nowrap; }
+      .sn-note-toolbar .sn-note-back { border-color: transparent; padding-inline: 0; }
+      .sn-note-toolbar [data-note-save] { margin-inline-start: auto; }
+      .sn-note-toolbar [data-note-save]:enabled { background: var(--sn-brand); color: var(--sn-card); }
+      .sn-note-paper { container-type: inline-size; background: var(--sn-card); padding: 18px 16px 40px; min-height: 100%; box-sizing: border-box; }
+      .sn-note-detail { max-inline-size: 40ic; margin-inline: auto; }
+      .sn-note-fields { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--sn-line); }
+      .sn-note-fields textarea { field-sizing: content; display: block; resize: none; inline-size: 100%; min-block-size: 1lh;
+        box-sizing: border-box; border: 0; border-radius: 4px; background: transparent; color: inherit;
+        font: inherit; padding: 0; overflow-wrap: anywhere; }
+      .sn-note-fields textarea:hover { background: color-mix(in srgb, var(--sn-brand) 6%, transparent); }
+      .sn-note-fields textarea:focus { outline: 2px solid var(--sn-brand); outline-offset: 2px; }
+      .sn-note-fields .sn-note-title { text-wrap: balance; font-size: clamp(19px, 100cqi / 16, 22px); line-height: 1.35; font-weight: 650; }
+      .sn-note-tags { display: flex; gap: 6px; align-items: baseline; color: var(--sn-ink2); font-size: 12px; margin-top: 8px; }
+      .sn-note-tags > span { color: var(--sn-accent); font-weight: 600; flex: none; }
+      .sn-note-tags textarea { min-inline-size: 0; }
+      .sn-note-detail [data-note-sources] { margin-top: 18px; border-top: 1px solid var(--sn-line); padding-top: 12px; }
+      .sn-note-detail .sn-source-page { background: var(--sn-brand-soft); border-radius: 6px; padding: 3px 8px;
+        color: var(--sn-brand-ink); overflow-wrap: anywhere; text-decoration: none; }
+      .sn-note-detail .sn-source-page:hover { text-decoration: underline; }
       .sn-md { line-height: 1.8; }
       .sn-md > *:first-child { margin-top: 0; }
       .sn-md > *:last-child { margin-bottom: 0; }
       .sn-md p { margin: 0 0 .6em; }
       /* WCAG 2.2 SC 1.4.8 uses 40 CJK characters as its line-width reference. */
       .sn-note-measure { max-inline-size: min(100%, 40ic); min-inline-size: 0; margin-inline: auto; }
-      .sn-note-measure .katex-display { overflow-x: auto; overflow-y: hidden; }
+      .sn-note-measure .katex-display { overflow-x: auto; overflow-y: hidden; padding-block: .15em; }
+      .sn-note-measure .katex-display > .katex { min-inline-size: max-content; font-size: 1.1em; }
       .sn-note-measure table { display: block; max-inline-size: 100%; overflow-x: auto; }
       .sn-note-measure .cm-content { min-inline-size: 0; }
-      .sn-note-detail > .sn-input { box-sizing: border-box; }
+      /* Make the local scrollbar visible on overflowing formulas and wide tables. */
+      .sn-note-measure :is(.sn-cm-table, .katex-display, .sn-cm-math-inline)::-webkit-scrollbar { height: 6px; }
+      .sn-note-measure :is(.sn-cm-table, .katex-display, .sn-cm-math-inline)::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--sn-brand) 50%, transparent); border-radius: 6px; }
+      .sn-note-questions { border-top: 1px solid var(--sn-line); margin-top: 16px; padding-top: 12px; }
+      .sn-note-questions .sn-row { margin-block: 12px 6px; }
+      .sn-note-questions article { border-left: 2px solid var(--sn-line); padding-inline-start: 12px; margin-block: 8px; }
+      .sn-note-questions article .sn-note-body { margin-inline: 0; overflow-wrap: anywhere; }
+      .sn-note-questions .sn-answer { color: var(--sn-ink2); font-size: 12px; margin-top: 6px; }
       /* The editor and Markdown reader share one image measure; never crop a diagram. */
+      /* CM inserts inline caret guards around these widgets. A block would
+         put each guard on its own empty line above and below the content. */
+      .sn-cm .cm-line > :is(.sn-cm-table, .sn-cm-image, .sn-cm-math-block) {
+        display: inline-block; inline-size: 100%; vertical-align: middle;
+      }
       .sn-cm-image { display: block; max-inline-size: 100%; }
       .sn-md img, .sn-cm-image img { display: block; max-inline-size: 100%; block-size: auto;
         box-sizing: border-box; margin: .6em auto; border: 1px solid var(--sn-line); border-radius: 8px; cursor: zoom-in; }
@@ -2357,13 +2458,18 @@ window.__ModuleLoader__.load({
 
       /* 行内 Live Preview：标题按级别放大（编辑器内也要看得出层级） */
       .sn-cm .cm-line.sn-h1 { font-size: 19px; font-weight: 650; line-height: 1.5; }
-      .sn-cm .cm-line.sn-h2 { font-size: 16px; font-weight: 650; line-height: 1.5; }
-      .sn-cm .cm-line.sn-h3 { font-size: 14px; font-weight: 650; }
+      .sn-cm .cm-line.sn-h2 { font-size: 17px; font-weight: 650; line-height: 1.5; }
+      .sn-cm .cm-line.sn-h3 { font-size: var(--sn-font); font-weight: 650; }
+      .sn-cm .cm-line:is(.sn-h1,.sn-h2,.sn-h3,.sn-h4,.sn-h5,.sn-h6) { padding-bottom: .4em; }
+      .sn-cm .cm-line:is(.sn-h1,.sn-h2,.sn-h3,.sn-h4,.sn-h5,.sn-h6) > span { text-decoration: none; }
+      .sn-cm .cm-line:has(> br:only-child):not(.cm-activeLine) { line-height: 1; }
       .sn-cm .cm-line.sn-h4, .sn-cm .cm-line.sn-h5, .sn-cm .cm-line.sn-h6 { font-weight: 600; }
       .sn-cm .wiki-link { color: var(--sn-brand); text-decoration: none; border-bottom: 1px dashed currentColor; }
       /* 编辑器里的公式：行内跟随字号，独立成行居中并留上下间距 */
-      .sn-cm .sn-cm-math-inline { display: inline-block; vertical-align: baseline; }
-      .sn-cm .sn-cm-math-block { display: block; text-align: center; margin: 6px 0; }
+      .sn-cm .sn-cm-math-inline { display: inline-block; vertical-align: middle; max-inline-size: 100%;
+        padding: .12em .1em; overflow-x: auto; overflow-y: hidden; box-sizing: border-box; }
+      .sn-cm .sn-cm-math-inline > .katex { display: inline-block; }
+      .sn-cm .sn-cm-math-block { display: block; text-align: center; max-inline-size: 100%; }
       .sn-cm .sn-cm-math-block .katex-display { margin: 0; }
       /* 编辑器里的渲染块：去掉重复的内边距，让它像正常正文一样铺开 */
       .sn-cm .cm-content .sn-cm-preview { display: block; padding: 0; margin: 0; cursor: text; min-height: 1.5em; }
@@ -2375,13 +2481,17 @@ window.__ModuleLoader__.load({
       .sn-md li { margin: .15em 0; }
       .sn-md blockquote { margin: 0 0 .6em; padding-left: 10px; border-left: 2px solid var(--sn-line, var(--sn-line)); color: var(--sn-muted); }
       .sn-md hr { border: 0; border-top: 1px solid var(--sn-line, var(--sn-line)); margin: 1em 0; }
-      .sn-md table { border-collapse: collapse; margin: 0 0 .6em; }
-      .sn-md th, .sn-md td { border: 1px solid var(--sn-line, var(--sn-line)); padding: 3px 8px; }
-      .sn-cm-table { display: block; max-inline-size: 100%; overflow-x: auto; white-space: normal; }
+      .sn-md table { border-spacing: 0; margin: 0 0 .6em; font-size: 13.5px; line-height: 1.6;
+        overflow-wrap: normal; word-break: normal; }
+      .sn-md th, .sn-md td { padding: .4em .6em; vertical-align: top; text-align: start;
+        border-bottom: 1px solid var(--sn-line); text-wrap: pretty; }
+      .sn-md th { background: var(--sn-brand-soft); color: var(--sn-brand-ink); font-weight: 600; word-break: keep-all; }
+      .sn-md td:first-child { font-weight: 500; word-break: keep-all; }
+      .sn-md tr:last-child td { border-bottom: 0; }
+      .sn-md tbody tr:nth-child(even) { background: color-mix(in srgb, var(--sn-brand) 4%, transparent); }
+      .sn-cm-table { display: block; max-inline-size: 100%; overflow-x: auto; white-space: normal;
+        box-sizing: border-box; border: 1px solid var(--sn-line); border-radius: 8px; }
       .sn-cm-table table { display: table; inline-size: 100%; margin: 0; overflow: visible; }
-      .sn-cm-table th, .sn-cm-table td { padding-inline: .4em; }
-      .sn-cm-table th { background: var(--sn-brand-soft); text-align: start; }
-      .sn-cm-table td { vertical-align: top; }
       .sn-cm .cm-activeLine:has(.sn-cm-table) { background: transparent; }
       /* wiki links read as links, not as raw [[brackets]] */
       .sn-md .wiki-link { color: var(--sn-accent, var(--sn-brand)); text-decoration: none; border-bottom: 1px dashed currentColor; cursor: help; }
@@ -3572,48 +3682,59 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'sn-pdf', onPointerDown: finishPdfPinch, style: { position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' } },
-        h(
-          'div',
-          { className: 'sn-pdf-ctl', style: { display: 'flex', alignItems: 'center', gap: 6, padding: '2px 2px 6px', font: 'inherit', flexWrap: 'wrap' } },
-          h('button', { type: 'button', 'data-pdf-mode': mode, onClick: togglePdfMode, style: miniBtn }, mode === 'scroll' ? '翻页' : '下滑'),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pdf-prev': 'true', disabled: mode === 'scroll', onClick: () => goToPage(page - 1), style: miniBtn }, '上一页'),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pdf-next': 'true', disabled: mode === 'scroll', onClick: () => goToPage(page + 1), style: miniBtn }, '下一页'),
-          h(
-            'span',
-            { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5 } },
-            h('input', {
-              type: 'number',
-              min: 1,
-              max: pages > 0 ? pages : undefined,
-              disabled: pages === 0,
-              inputMode: 'numeric',
-              value: pageDraft ?? page,
-              'aria-label': '页码',
-              'data-pdf-page': 'true',
-              onChange: (event) => setPageDraft(event.currentTarget.value),
-              onBlur: commitPdfPage,
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  commitPdfPage()
-                } else if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setPageDraft(null)
-                }
-              },
-              style: { width: 52, padding: '1px 4px', font: 'inherit', textAlign: 'right', border: '1px solid var(--sn-line)', borderRadius: 6, background: 'transparent', color: 'inherit' },
-            }),
-            h('span', { className: 'sn-muted' }, `/ ${pages > 0 ? pages : '?'}`),
+        h('div', { className: 'sn-pdf-ctl' },
+          h('div', { className: 'sn-page-nav' },
+            h('button', { type: 'button', 'data-pdf-mode': mode, onClick: togglePdfMode,
+              title: t(mode === 'scroll' ? 'readerToSingle' : 'readerToContinuous'), 'aria-pressed': mode === 'paged' },
+              readerIcon(mode === 'scroll' ? 'M5 2h14v3H5zM5 9h14v6H5zM5 19h14v3H5z' : 'M5 3h14v18H5z'),
+              t(mode === 'scroll' ? 'readerContinuous' : 'readerSingle')),
+            mode === 'paged' ? h('button', { type: 'button', 'data-pdf-prev': 'true',
+              title: t('readerPrev'), 'aria-label': t('readerPrev'), disabled: page <= 1,
+              onClick: () => goToPage(page - 1) }, readerIcon('M15 5l-7 7 7 7')) : null,
+            h('span', { className: 'sn-page-number' },
+              h('input', {
+                type: 'number',
+                min: 1,
+                max: pages > 0 ? pages : undefined,
+                disabled: pages === 0,
+                inputMode: 'numeric',
+                value: pageDraft ?? page,
+                'aria-label': t('readerPage'),
+                'data-pdf-page': 'true',
+                onChange: (event) => setPageDraft(event.currentTarget.value),
+                onBlur: commitPdfPage,
+                onKeyDown: (event) => {
+                  if (event.nativeEvent?.isComposing) return
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commitPdfPage()
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setPageDraft(null)
+                  }
+                },
+              }),
+              h('span', { className: 'sn-muted' }, `/ ${pages > 0 ? pages : '?'}`),
+            ),
+            mode === 'paged' ? h('button', { type: 'button', 'data-pdf-next': 'true',
+              title: t('readerNext'), 'aria-label': t('readerNext'), disabled: page >= pages,
+              onClick: () => goToPage(page + 1) }, readerIcon('M9 5l7 7-7 7')) : null,
           ),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pdf-zoom-out': 'true', onClick: () => changePdfScale(Number((scale - 0.2).toFixed(2))), style: miniBtn }, '缩小'),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pdf-zoom-in': 'true', onClick: () => changePdfScale(Number((scale + 0.2).toFixed(2))), style: miniBtn }, '放大'),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pdf-fit': 'true', onClick: fitWidth, style: miniBtn }, '适宽'),
-          h('span', { className: 'sn-muted', 'data-pdf-zoom-label': true, style: { fontSize: 11.5 } }, `${Math.round(scale * 100)}%`),
-          busy ? h('span', { className: 'sn-muted', style: { fontSize: 11.5 } }, '渲染中…') : null,
+          h('div', { className: 'sn-zoom' },
+            h('button', { type: 'button', 'data-pdf-zoom-out': 'true',
+              title: t('readerZoomOut'), 'aria-label': t('readerZoomOut'), disabled: busy || scale <= PDF_MIN_SCALE,
+              onClick: () => changePdfScale(Number((scale - 0.2).toFixed(2))) }, readerIcon('M5 12h14')),
+            h('span', { className: 'sn-muted', 'data-pdf-zoom-label': true }, `${Math.round(scale * 100)}%`),
+            h('button', { type: 'button', 'data-pdf-zoom-in': 'true',
+              title: t('readerZoomIn'), 'aria-label': t('readerZoomIn'), disabled: busy || scale >= PDF_MAX_SCALE,
+              onClick: () => changePdfScale(Number((scale + 0.2).toFixed(2))) }, readerIcon('M5 12h14M12 5v14')),
+            h('button', { type: 'button', 'data-pdf-fit': 'true', disabled: busy, onClick: fitWidth }, t('readerFit')),
+          ),
         ),
         h(
           'div',
           { ref: wrapRef, className: 'sn-pdf-scroll', onScroll: syncPageFromScroll, 'data-pdf-scroll': 'true', style: { flex: '1 1 auto', overflow: 'auto', minHeight: 0 } },
+          busy ? h('div', { className: 'sn-reader-loading', role: 'status' }, t('readerLoading')) : null,
           h('div', { className: 'sn-pdf-pages', style: { zoom: scale } }, numbers.map((number) =>
             h(
               'div',
@@ -3850,7 +3971,7 @@ window.__ModuleLoader__.load({
             // 只把**光标所在行**留成源码（原来按段落，但很多笔记是一整段/一整行，
             // 按段落判会把整篇都算成「正在编辑」，结果点了之后全显示源码）。
             const activeLines = new Set()
-            for (const range of state.selection.ranges) {
+            for (const range of focused ? state.selection.ranges : []) {
               const from = doc.lineAt(range.from).number
               const to = doc.lineAt(range.to).number
               for (let number = from; number <= to; number += 1) activeLines.add(number)
@@ -3863,7 +3984,7 @@ window.__ModuleLoader__.load({
               let editing = false
               for (let number = fromLine + 1; number <= toLine; number += 1) {
                 consumed.add(number)
-                if (focused && activeLines.has(number)) editing = true
+                if (activeLines.has(number)) editing = true
               }
               if (editing) continue
               const from = doc.line(fromLine + 1).from
@@ -3874,12 +3995,13 @@ window.__ModuleLoader__.load({
             // 先处理「独立成行的公式」：$$ 单独占一行时，把整段（含定界符）换成公式 widget。
             // 这是**行内替换**（不设 block:true），跨行也安全——整块替换才会崩 measure。
             for (let number = 1; number <= doc.lines; number += 1) {
-              if (activeLines.has(number) || consumed.has(number)) continue
+              if (consumed.has(number)) continue
               const line = doc.line(number)
               const text = line.text.trim()
               if (!text.startsWith('$$')) continue
               // 单行写法 $$E=mc^2$$
               if (text.length > 4 && text.endsWith('$$')) {
+                if (activeLines.has(number)) continue
                 const latex = text.slice(2, -2).trim()
                 if (latex !== '') {
                   ranges.push(cm.Decoration.replace({ widget: new MathWidget(latex, true) }).range(line.from, line.to))
@@ -3896,11 +4018,17 @@ window.__ModuleLoader__.load({
                 }
               }
               if (close < 0) continue
+              // Pair delimiters before checking focus. A caret in the middle
+              // reveals this entire equation, never part of the following one.
+              let editing = false
+              for (let cursor = number; cursor <= close; cursor += 1) {
+                consumed.add(cursor)
+                if (activeLines.has(cursor)) editing = true
+              }
               const latex = doc.sliceString(doc.line(number).to, doc.line(close).from).trim()
-              if (latex !== '') {
+              if (!editing && latex !== '') {
                 ranges.push(cm.Decoration.replace({ widget: new MathWidget(latex, true) })
                   .range(line.from, doc.line(close).to))
-                for (let cursor = number; cursor <= close; cursor += 1) consumed.add(cursor)
               }
               number = close
             }
@@ -3967,22 +4095,22 @@ window.__ModuleLoader__.load({
         },
         update: (value, transaction) => {
           if (!transaction.docChanged && !transaction.selection) return value
-          const tables = transaction.docChanged ? renderTables(transaction.newDoc.toString()) : value.tables
+          const tables = transaction.docChanged ? renderTables(transaction.newDoc.toString(), value.tables) : value.tables
           return { tables, decorations: build(transaction.state, tables) }
         },
         provide: (self) => cm.EditorView.decorations.from(self, value => value.decorations),
       })
 
-      const refreshTableFocus = (_event, view) => {
+      const refreshPreviewFocus = (_event, view) => {
         queueMicrotask(() => {
           if (!view.dom.isConnected) return
           const editing = view.root.activeElement === view.contentDOM
           if (focused === editing) return
           focused = editing
-          if (view.state.field(field).tables.length > 0) view.dispatch({ selection: view.state.selection })
+          view.dispatch({ selection: view.state.selection })
         })
       }
-      return [field, cm.EditorView.domEventHandlers({ focusin: refreshTableFocus, focusout: refreshTableFocus })]
+      return [field, cm.EditorView.domEventHandlers({ focusin: refreshPreviewFocus, focusout: refreshPreviewFocus })]
     }
 
     /**
@@ -4686,15 +4814,8 @@ window.__ModuleLoader__.load({
       const latestRef = React.useRef(props)
       latestRef.current = props
       const [error, setError] = React.useState('')
-      // 自动保存：停机期间按 700ms 防抖，失焦立即落盘（2026-11-09 用户要求）
+      // 编辑器先把正文同步到当前草稿。失焦时立即同步，点保存才写入服务端。
       const saveTimerRef = React.useRef(null)
-      const scheduleSave = (text) => {
-        if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
-        saveTimerRef.current = setTimeout(() => {
-          saveTimerRef.current = null
-          if (text !== latestRef.current.value) latestRef.current.onChange(text)
-        }, 700)
-      }
       const flushSave = () => {
         if (saveTimerRef.current !== null) {
           clearTimeout(saveTimerRef.current)
@@ -4704,13 +4825,18 @@ window.__ModuleLoader__.load({
         if (text !== latestRef.current.value) latestRef.current.onChange(text)
       }
 
+      const scheduleSave = () => {
+        if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = setTimeout(flushSave, 700)
+      }
+
       React.useEffect(() => {
         let alive = true
         Promise.all([loadCodeMirror(), loadRenderer()])
           .then(([cm, renderer]) => {
             if (!alive || host.current === null) return
             const state = cm.EditorState.create({
-              doc: typeof props.value === 'string' ? props.value : '',
+              doc: latestRef.current.value ?? '',
               extensions: [
                 cm.basicSetup,
                 cm.markdown(),
@@ -4723,13 +4849,13 @@ window.__ModuleLoader__.load({
                       renderTables: renderer.renderMarkdownTables,
                     })
                   : []),
-                // 改一个字就排一次自动保存（防抖在 scheduleSave 里）
+                // 只同步改动过的正文，不因选区或预览变化触发。
                 cm.EditorView.updateListener.of((update) => {
-                  if (update.docChanged) scheduleSave(update.state.doc.toString())
+                  if (update.docChanged) scheduleSave()
                 }),
                 cm.EditorView.domEventHandlers({
                   blur: () => {
-                    // 失焦立刻落盘；只保存、不卸载（卸载会在 measure 期间炸）
+                    // 失焦先同步本地草稿，保留编辑器和撤消栈。
                     flushSave()
                     return false
                   },
@@ -4787,11 +4913,11 @@ window.__ModuleLoader__.load({
             /* 已被拆掉 */
           }
         }
-        // 只在挂载时建一次；换笔记由下面的 prop 同步 effect 处理
+        // 每张笔记单独挂载，保留当前笔记自己的撤消栈和图片来源。
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
 
-      // 外部改了正文（换笔记 / 保存后回填）：如果编辑器不是焦点，整篇替换。
+      // 同一篇笔记从外部更新时，不覆盖当前正在输入的正文。
       React.useEffect(() => {
         const instance = view.current
         if (instance === null) return
@@ -4880,7 +5006,7 @@ window.__ModuleLoader__.load({
      * PPTX 原样版式（t132）：按摄取层给的 shapes[].box 比例绝对定位画出来
      * ══════════════════════════════════════════════════════════════════════ */
 
-    /** 渲染宽度（容器按此宽等比缩放）；字号按 width/960 换算，最小 10px。 */
+    /** 所有几何尺寸都以 960px 设计稿为基准，用幻灯片自己的宽度等比换算。 */
     const PPTX_BASE_WIDTH = 960
     const PPTX_MIN_FONT_PX = 10
 
@@ -4891,11 +5017,36 @@ window.__ModuleLoader__.load({
       return Math.max(PPTX_MIN_FONT_PX, Math.round(pt * 1.333))
     }
 
+    function pptxLength(px) {
+      return `${px * 100 / PPTX_BASE_WIDTH}cqi`
+    }
+
+    // 两个列表都按幻灯片内的 XML 顺序生成。图片部件名不是 URL；
+    // 只在一一对应时使用本页已提取的图，缺图仍占原来的位置。
+    function pptxShapes(page) {
+      const shapes = Array.isArray(page?.shapes) ? page.shapes : []
+      const images = page?.images
+      if (!Array.isArray(images) || images.length !== shapes.filter(shape => shape.kind === 'picture').length) return shapes
+      let index = 0
+      return shapes.map(shape => {
+        if (shape.kind !== 'picture') return shape
+        const figure = images[index++]
+        return shape.image && figure?.ok && figure.url ? { ...shape, figure } : shape
+      })
+    }
+
+    // A missing layout placeholder can be reported as a zero-height box at
+    // (0,0). Absolute positioning would stack every inherited text run there.
+    function needsSlideFlow(shapes) {
+      return shapes.some(({ box, kind, paragraphs }) =>
+        (kind === 'picture' || paragraphs?.length) && (box?.approx || !(box?.w > 0 && box?.h > 0)))
+    }
+
     /** 一个 shape：先按 role 决定字号/粗细，再按 level 缩进。 */
     function PptxShape(props) {
       const shape = props.shape ?? {}
-      const box = shape.box ?? { x: 0, y: 0, w: 0, h: 0 }
-      const style = {
+      const box = shape.box ?? {}
+      const style = props.flow ? {} : {
         position: 'absolute',
         left: `${(box.x ?? 0) * 100}%`,
         top: `${(box.y ?? 0) * 100}%`,
@@ -4904,10 +5055,11 @@ window.__ModuleLoader__.load({
         // 文字允许溢出：PPT 里字被切比丑更糟。
         overflow: 'visible',
       }
-      if (shape.kind === 'image' && shape.image) {
+      if (shape.kind === 'picture') {
+        const figure = shape.figure
+        if (!figure) return h('div', { className: 'missing', style }, props.missingLabel)
         return h('img', {
-          src: `/study-notes/material/${encodeURIComponent(props.materialId)}/image/${encodeURIComponent(shape.image)}`,
-          alt: '',
+          src: figure.url, alt: figure.caption ?? '',
           'data-pptx-image': 'true',
           style: { ...style, objectFit: 'contain' },
         })
@@ -4916,12 +5068,13 @@ window.__ModuleLoader__.load({
       const isTitle = shape.role === 'title'
       const isSub = shape.role === 'subTitle'
       if (paragraphs.length === 0) {
+        if (props.flow) return null
         // 纯色/无文字形状：浅底方块，说明“这里有个形状”。
         return h('div', { 'data-pptx-box': 'true', style: { ...style, background: 'var(--sn-brand-soft)', opacity: 0.5, borderRadius: 4 } })
       }
       return h(
         'div',
-        { 'data-pptx-shape': shape.role ?? 'body', style: { ...style, display: 'flex', flexDirection: 'column', gap: 2 } },
+        { 'data-pptx-shape': shape.role ?? 'body', style: { ...style, display: 'flex', flexDirection: 'column', gap: pptxLength(2) } },
         paragraphs.map((paragraph, index) => {
           const level = Number(paragraph?.level ?? 0)
           const runs = Array.isArray(paragraph?.runs) ? paragraph.runs : []
@@ -4932,10 +5085,10 @@ window.__ModuleLoader__.load({
             {
               key: index, 'data-search-block': true,
               style: {
-                fontSize: `${px}px`,
-                lineHeight: 1.25,
+                fontSize: props.flow ? undefined : pptxLength(px),
+                lineHeight: props.flow ? 1.6 : 1.25,
                 fontWeight: isTitle || first.bold === true ? 700 : 400,
-                paddingLeft: `${(isTitle ? 0 : 12) + level * 16}px`,
+                paddingLeft: pptxLength((isTitle ? 0 : 12) + level * 16),
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
               },
@@ -4948,9 +5101,21 @@ window.__ModuleLoader__.load({
 
     /** 一页原样：固定宽高比容器，里面绝对定位每个 shape。 */
     function PptxPage(props) {
-      const page = props.page ?? {}
-      const shapes = Array.isArray(page.shapes) ? page.shapes : []
-      const aspect = Number(page.size?.aspect) > 0 ? Number(page.size.aspect) : 16 / 9
+      const { t } = useStudyText()
+      const [page, setPage] = React.useState(undefined)
+      React.useEffect(() => {
+        let alive = true
+        getJson(`/study-notes/material/${encodeURIComponent(props.materialId)}?page=${props.number}`)
+          .then(payload => {
+            if (!alive) return
+            setPage(payload.page ?? payload.pages?.find(entry => Number(entry.index) === props.number) ?? null)
+          })
+          .catch(() => { if (alive) setPage(null) })
+        return () => { alive = false }
+      }, [props.materialId, props.number])
+      const shapes = pptxShapes(page)
+      const flow = needsSlideFlow(shapes)
+      const aspect = Number(page?.size?.aspect) > 0 ? Number(page.size.aspect) : 16 / 9
       const pptxSearchRoot = React.useRef(null)
       const pptxSearchOverlay = React.useRef(null)
       React.useEffect(() => {
@@ -4968,34 +5133,23 @@ window.__ModuleLoader__.load({
           resize = new ResizeObserver(paint); resize.observe(root)
         }).catch(() => { if (alive) props.onSearchLocated?.(false) })
         return () => { alive = false; resize?.disconnect(); overlay.replaceChildren() }
-      }, [props.search, props.page, props.visible, props.onSearchLocated])
-      if (shapes.length === 0) {
-        return h(
-          'div',
-          { 'data-pptx-empty': 'true', style: { padding: 16, display: 'grid', gap: 8, justifyItems: 'start' } },
-          h('div', null, '这一页没有版式数据'),
-          h('button', { type: 'button', className: 'sn-mini', 'data-pptx-fallback': 'true', onClick: () => props.onReflow?.() }, '切到重排视图'),
-        )
-      }
-      return h(
-        'div',
-        {
-          ref: pptxSearchRoot, 'data-pptx-page': String(props.number ?? ''),
-          style: {
-            position: 'relative',
-            width: '100%',
-            maxWidth: `${PPTX_BASE_WIDTH}px`,
-            aspectRatio: String(aspect),
-            background: '#fff',
-            color: '#111',
-            border: '1px solid var(--sn-line)',
-            borderRadius: 'var(--sn-radius)',
-            overflow: 'hidden',
+      }, [props.search, page, props.visible, props.onSearchLocated])
+
+      const slide = page === undefined
+        ? h('div', { className: 'sn-reader-loading', role: 'status' }, t('readerLoading'))
+        : shapes.length === 0
+        ? h('div', { 'data-pptx-empty': 'true', className: 'sn-pptx-empty' },
+            h('div', null, t('slideNoLayout')),
+            h('button', { type: 'button', className: 'sn-mini', 'data-pptx-fallback': 'true',
+              onClick: () => props.onReflow?.() }, t('slideReadText')))
+        : h('div', {
+            ref: pptxSearchRoot, 'data-pptx-page': String(props.number),
+            className: flow ? 'sn-pptx-sheet sn-pptx-flow' : 'sn-pptx-sheet',
+            style: { maxWidth: `${PPTX_BASE_WIDTH}px`, aspectRatio: flow ? undefined : String(aspect) },
           },
-        },
-        h('div', { ref: pptxSearchOverlay, className: 'sn-search-highlight', 'aria-hidden': true, style: { zIndex: 1 } }),
-        shapes.map((shape, index) => h(PptxShape, { key: index, shape, materialId: props.materialId })),
-      )
+          h('div', { ref: pptxSearchOverlay, className: 'sn-search-highlight', 'aria-hidden': true, style: { zIndex: 1 } }),
+          shapes.map((shape, index) => h(PptxShape, { key: index, shape, flow, missingLabel: t('slideMissingImage') })))
+      return h('div', { className: 'sn-pptx-stage' }, slide)
     }
 
     /* ══════════════════════════════════════════════════════════════════════
@@ -5041,6 +5195,7 @@ window.__ModuleLoader__.load({
      * `/study-notes/study-mode`（字数 / 是否截断 / 截断到第几行），界面不自己算。
      */
     function StudyModeBar(props) {
+      const { t } = useStudyText()
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
@@ -5079,45 +5234,26 @@ window.__ModuleLoader__.load({
       const studyMode = state?.mode ?? { enabled: false, subject: 'general' }
       const subjects = Array.isArray(state?.subjects) ? state.subjects : []
       const injection = state?.injection ?? null
-      const status = injection === null
-        ? '（还没读到状态）'
-        : studyMode.enabled
-          ? `${injection.chars} 字${injection.truncated ? `，超上限已在第 ${injection.cutAt} 字（第 ${injection.cutLine} 行）截断` : ''}`
-          : '关闭：不注入任何 skill'
+      const status = injection === null ? t('studyPending')
+        : !studyMode.enabled ? t('studyOff')
+        : injection.truncated ? t('studyTruncated', injection.chars, injection.cutAt, injection.cutLine)
+        : t('studyChars', injection.chars)
 
-      return h(
-        'div',
-        {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 8, padding: '5px 10px',
-            borderBottom: '1px solid rgba(127,127,127,.22)', fontSize: 12, flex: '0 0 auto',
-            color: 'inherit', minHeight: 30, flexWrap: 'wrap',
-          },
-        },
-        h('strong', { style: { fontWeight: 600 } }, '本会话：学习模式'),
+      return h('div', { className: 'sn-study-bar' },
         h('button', {
-          type: 'button',
-          disabled: busy,
+          type: 'button', className: 'sn-study-switch', disabled: busy || (!state && !error),
+          'aria-pressed': studyMode.enabled, title: t('studyThisSession'),
           onClick: () => save({ enabled: !studyMode.enabled }),
-          'aria-pressed': studyMode.enabled ? 'true' : 'false',
-          style: {
-            borderRadius: 999, padding: '1px 10px', fontSize: 12, cursor: busy ? 'default' : 'pointer',
-            border: '1px solid rgba(127,127,127,.4)',
-            background: studyMode.enabled ? 'rgba(64,160,96,.18)' : 'transparent',
-            color: 'inherit',
-          },
-        }, studyMode.enabled ? '开' : '关'),
-        h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 4 } },
-          '学科',
+        }, t('studyMode')),
+        h('label', null, t('studySubject'),
           h('select', {
             value: studyMode.subject,
             disabled: busy || subjects.length === 0,
-            onChange: (event) => save({ subject: event.target.value }),
-            style: { fontSize: 12, padding: '1px 4px', borderRadius: 4 },
-          }, subjects.map((subject) => h('option', { key: subject.id, value: subject.id }, subject.label))),
+            onChange: event => save({ subject: event.target.value }),
+          }, subjects.map(subject => h('option', { key: subject.id, value: subject.id }, subject.label))),
         ),
-        h('span', { style: { opacity: 0.72 } }, status),
-        error === '' ? null : h('span', { style: { color: 'var(--sn-danger)' } }, error),
+        h('span', { className: 'sn-muted', role: 'status' }, status),
+        error ? h('span', { className: 'sn-error', role: 'alert' }, error) : null,
       )
     }
 
@@ -5125,6 +5261,7 @@ window.__ModuleLoader__.load({
       const { t } = useStudyText()
       const [materialQuery, setMaterialQuery] = React.useState('')
       const [materialResult, setMaterialResult] = React.useState(null)
+      const queryInput = React.useRef(null)
       const materialRequest = React.useRef(0)
       React.useEffect(() => () => { materialRequest.current += 1 }, [])
       const editQuery = value => {
@@ -5142,6 +5279,7 @@ window.__ModuleLoader__.load({
       const search = async event => {
         event.preventDefault()
         const query = materialQuery.trim()
+        if (materialResult?.status === 'loading') return
         if (materialResult?.status === 'ready' && materialResult.query === query) { move(1); return }
         const request = ++materialRequest.current
         if (!query) { setMaterialResult(null); return }
@@ -5166,17 +5304,24 @@ window.__ModuleLoader__.load({
       const count = status === 'ready' ? `${hits.length ? materialResult.index + 1 : 0} / ${hits.length}` : ''
       return h('section', { className: 'sn-material-search', 'data-material-search': materialId, 'aria-label': t('materialSearch') },
         h('form', { onSubmit: search },
-          h('input', { type: 'search', className: 'sn-input', value: materialQuery, placeholder: t('materialSearch'),
+          h('button', { type: 'submit', disabled: !materialQuery.trim() || status === 'loading', title: t('materialSearchGo'),
+            'aria-label': t('materialSearchGo') }, readerIcon('M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6')),
+          h('input', { ref: queryInput, type: 'search', className: 'sn-input', value: materialQuery, placeholder: t('materialSearch'),
             'aria-label': t('materialSearch'), title: t('materialSearchCase'), onChange: event => editQuery(event.target.value),
             onKeyDown: event => { if (event.key === 'Enter' && event.shiftKey) { event.preventDefault(); move(-1) } } }),
-          h('button', { type: 'submit', style: miniBtn, disabled: !materialQuery.trim(), title: t('materialSearchGo'), 'aria-label': t('materialSearchGo') }, '↵'),
           h('span', { role: 'status', className: 'sn-search-count sn-muted', 'data-search-current': current ? materialResult.index : undefined,
             title: hits.length ? t('materialSearchCount', materialResult.index + 1, hits.length) : status === 'ready' ? t('materialSearchEmpty') : t('materialSearchCase'),
             'aria-label': hits.length ? t('materialSearchCount', materialResult.index + 1, hits.length) : status === 'ready' ? t('materialSearchEmpty') : undefined }, count),
-          h('button', { type: 'button', style: miniBtn, 'data-search-previous': true, disabled: !hits.length, onClick: () => move(-1), title: t('materialSearchPrevious'), 'aria-label': t('materialSearchPrevious') }, '↑'),
-          h('button', { type: 'button', style: miniBtn, 'data-search-next': true, disabled: !hits.length, onClick: () => move(1), title: t('materialSearchNext'), 'aria-label': t('materialSearchNext') }, '↓'),
-          materialQuery ? h('button', { type: 'button', style: miniBtn, onClick: () => editQuery(''), title: t('clear'), 'aria-label': t('clear') }, '×') : null),
+          h('button', { type: 'button', 'data-search-previous': true, disabled: !hits.length, onClick: () => move(-1), title: t('materialSearchPrevious'), 'aria-label': t('materialSearchPrevious') }, readerIcon('M5 15l7-7 7 7')),
+          h('button', { type: 'button', 'data-search-next': true, disabled: !hits.length, onClick: () => move(1), title: t('materialSearchNext'), 'aria-label': t('materialSearchNext') }, readerIcon('M5 9l7 7 7-7')),
+          materialQuery ? h('button', { type: 'button', title: t('clear'), 'aria-label': t('clear'),
+            onClick: () => { editQuery(''); queryInput.current?.focus() } }, readerIcon('M6 6l12 12M6 18L18 6')) : null),
         message ? h('div', { role: 'status', className: 'sn-search-message sn-muted' }, message) : null)
+    }
+
+    function readerIcon(d) {
+      return h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d }))
     }
 
     let readerMetadataFlight = null
@@ -5184,7 +5329,8 @@ window.__ModuleLoader__.load({
       readerMetadataFlight ??= getJson('/study-notes/material').finally(() => { readerMetadataFlight = null })
       const list = await readerMetadataFlight
       const material = list.materials?.find(row => row.id === id)
-      if (material?.format === 'pdf') return { material }
+      // 列表已有格式。PPTX 只请求当前页，重排视图由 iframe 自己取正文。
+      if (material?.format) return { material }
       return getJson(`/study-notes/material/${encodeURIComponent(id)}`)
     }
 
@@ -5261,33 +5407,6 @@ window.__ModuleLoader__.load({
       const isPdf = format === 'pdf'
       const isPptx = format === 'pptx'
       const excerpt = target.excerpt?.sessionId === sessionId ? target.excerpt : null
-      /**
-       * 当前页的版式（t132）：shapes[] 由摄取层算好，这里只取来画。
-       * 取不到就当空页——PptxPage 会显示「这一页没有版式数据」并给切重排的按钮。
-       */
-      const [pptxPage, setPptxPage] = React.useState(null)
-      React.useEffect(() => {
-        if (!isPptx || !target.materialId) {
-          setPptxPage(null)
-          return undefined
-        }
-        let alive = true
-        const page = Number(target.page) > 0 ? Number(target.page) : 1
-        getJson(`/study-notes/material/${encodeURIComponent(target.materialId)}?page=${page}`)
-          .then((payload) => {
-            if (!alive) return
-            // 单页接口把这一页放在 `page`；整本接口在 `pages[]`。两处都认。
-            const one = payload?.page ?? null
-            const fromList = Array.isArray(payload?.pages) ? payload.pages.find((entry) => Number(entry?.index) === page) : null
-            setPptxPage(one ?? fromList ?? null)
-          })
-          .catch(() => {
-            if (alive) setPptxPage(null)
-          })
-        return () => {
-          alive = false
-        }
-      }, [isPptx, target.materialId, target.page])
       const onSearchLocated = React.useCallback(ok => {
         setTarget(current => current.search === target.search && current.searchLocated !== ok
           ? { ...current, searchLocated: ok } : current)
@@ -5393,15 +5512,14 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'sn-root', style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } },
+        { className: 'sn-root sn-reader' },
         h(Styles),
         h(StudyModeBar, { sessionId }),
         isPptx && !pptxTextView
           ? h(PptxPage, {
-              key: `pptx-${target.page ?? 1}`,
-              number: target.page ?? 1,
-              materialId: target.materialId,
-              page: pptxPage, search: target.search, onSearchLocated, visible: props.visible !== false,
+              key: `pptx-${target.materialId}-${target.page ?? 1}`,
+              number: Number(target.page) || 1, materialId: target.materialId,
+              search: target.search, onSearchLocated, visible: props.visible !== false,
               onReflow: () => setPptxTextView(true),
             })
           : isPdf
@@ -5484,8 +5602,6 @@ window.__ModuleLoader__.load({
       const [recentIds, setRecentIds] = React.useState(() => readRecentNotes())
       /** The one destructive action waiting for its second click. */
       const [pendingAction, setPendingAction] = React.useState(null)
-      /** 「相关题目」 is collapsed until asked (read-only when open). */
-      const [quizOpen, setQuizOpen] = React.useState(false)
 
       React.useEffect(() => {
         if (props.visible === true) store.setActive('graph')
@@ -5597,18 +5713,25 @@ window.__ModuleLoader__.load({
         }
       }, [state.notesIndex])
 
-      const applyNoteDetail = React.useCallback((data) => {
+      const applyNoteDetail = React.useCallback((data, submitted) => {
         setDetail(data)
-        setDraft({
-          title: data.note.title,
-          body: data.note.body,
-          tags: (data.note.tags ?? []).join('、'),
+        setDraft((current) => {
+          const { title, body, tags } = data.note
+          const next = { title, body, tags: (tags ?? []).join('、') }
+          // 只回填提交后未改动的字段。保留服务端对标签等内容的规范化。
+          if (submitted) {
+            for (const key of Object.keys(next)) {
+              if (current[key] !== submitted[key]) next[key] = current[key]
+            }
+          }
+          return next
         })
       }, [])
 
       const openNote = React.useCallback(
         async (noteId) => {
           const request = ++noteRequest.current
+          setFlash('')
           setSelectedId(noteId)
           pushRecentNote(noteId)
           try {
@@ -5691,6 +5814,7 @@ window.__ModuleLoader__.load({
       // 「返回列表」时把当前请求标记为已处理，避免被同一条请求再打开。
       const backToList = React.useCallback(() => {
         noteRequest.current += 1
+        setFlash('')
         handledFocusRef.current = typeof state.notesFocus === 'string' ? state.notesFocus : null
         setSelectedId(null)
         setDetail(null)
@@ -5786,6 +5910,7 @@ window.__ModuleLoader__.load({
       async function save() {
         const note = detail?.note
         if (note === undefined || busy) return
+        const request = noteRequest.current
         setBusy(true)
         setError('')
         try {
@@ -5795,12 +5920,16 @@ window.__ModuleLoader__.load({
             patch.tags = draft.tags.split(/[、,，\s]+/).map((tag) => tag.trim()).filter(Boolean)
           }
           if (draft.body !== note.body) patch.body = draft.body
-          await sendJson(`/study-notes/note/${encodeURIComponent(note.id)}`, 'PUT', patch)
-          setFlash(t('noteSaved'))
-          await openNote(note.id)
+          const { note: saved } = await sendJson(`/study-notes/note/${encodeURIComponent(note.id)}`, 'PUT', patch)
+          // PUT 返回最新正文与版本。沿用详情里的来源标题、页码等，只更新可编辑字段。
+          if (request === noteRequest.current) {
+            const { title, tags, body, rev } = saved
+            applyNoteDetail({ ...detail, note: { ...note, title, tags, body, rev } }, draft)
+            setFlash(t('noteSaved'))
+          }
           store.bumpNotes()
         } catch (problem) {
-          setError(String(problem.message ?? problem))
+          if (request === noteRequest.current) setError(String(problem.message ?? problem))
         } finally {
           setBusy(false)
         }
@@ -5840,16 +5969,11 @@ window.__ModuleLoader__.load({
 
       // 详情页独立成视图：打开笔记后列表与筛选让位（用户 2026-11-08）。
       const detailView = detail === null ? null : h(NoteDetail, {
-                  detail,
-                  draft,
-                  setDraft,
-                  quizOpen,
-                  onToggleQuiz: () => setQuizOpen((current) => !current),
-                  onWikiBody,
-                  onOpenPart: async (part) => setError(await openNoteSource(
-                    sessionId, detail.note, part, `P.${part.page}`, t('reader'),
-                  )),
-                })
+        key: detail.note.id, detail, draft, setDraft, onWikiBody,
+        onOpenPart: async (part) => setError(await openNoteSource(
+          sessionId, detail.note, part, `P.${part.page}`, t('reader'),
+        )),
+      })
 
       if (detailView !== null) {
         return h(
@@ -5858,27 +5982,16 @@ window.__ModuleLoader__.load({
           h(Styles),
           h(
             'div',
-            { className: 'sn-toolbar' },
-            h(
-              'div',
-              { className: 'sn-row' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'sn-btn',
-                  onClick: backToList,
-                },
-                '← 返回列表',
-              ),
-              h('strong', { style: { fontSize: 13 } }, '笔记'),
+            { className: 'sn-toolbar sn-note-toolbar' },
+            h('div', { className: 'sn-row' },
+              h('button', { type: 'button', className: 'sn-btn sn-note-back', onClick: backToList }, t('backToNotes')),
+              flash && !dirty && !error ? h('span', { role: 'status', className: 'sn-muted' }, flash) : null,
               h('button', { type: 'button', className: 'sn-btn', 'data-note-save': '',
                 disabled: busy || !dirty, onClick: save }, t('saveNote')),
-              error ? h('span', { role: 'alert', className: 'sn-error' }, error) : null,
-              flash && !error ? h('span', { role: 'status', className: 'sn-muted' }, flash) : null,
             ),
+            error ? h('div', { role: 'alert', className: 'sn-error' }, error) : null,
           ),
-          h('div', { className: 'sn-scroll', style: { flex: '1 1 auto' } }, h('div', { className: 'sn-pad' }, detailView)),
+          h('div', { className: 'sn-scroll', style: { flex: '1 1 auto' } }, h('div', { className: 'sn-note-paper' }, detailView)),
         )
       }
 
@@ -6136,27 +6249,28 @@ window.__ModuleLoader__.load({
       const note = detail.note
       const figures = detail.figures ?? []
       const quizSets = detail.quizSets ?? []
+      const [quizOpen, setQuizOpen] = React.useState(false)
+      const { t } = useStudyText()
+      // Wrap long metadata without changing the single-line note fields.
+      const field = (key, label, className, placeholder) => h('textarea', {
+        rows: 1, className, value: draft[key], placeholder, 'aria-label': label,
+        onKeyDown: event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+        },
+        onChange: event => {
+          const value = event.currentTarget.value.replace(/[\r\n]+/g, ' ')
+          setDraft(current => ({ ...current, [key]: value }))
+        },
+      })
       return h(
         'div',
-        { className: 'sn-section sn-note-detail' },
-        h('hr', { className: 'sn-divider' }),
-        h('strong', { style: { fontSize: 13 } }, `编辑「${note.title}」`),
-        h('input', {
-          className: 'sn-input',
-          style: { marginTop: 8 },
-          value: draft.title,
-          onChange: (event) => setDraft({ ...draft, title: event.target.value }),
-          'aria-label': '标题',
-        }),
-        // 标签放在标题下面（用户 2026-11-08：一般笔记都是 tag 在前）。
-        h('input', {
-          className: 'sn-input',
-          style: { marginTop: 6 },
-          value: draft.tags,
-          onChange: (event) => setDraft({ ...draft, tags: event.target.value }),
-          'aria-label': '标签（用、分开）',
-          placeholder: '标签，用、分开（例：凝聚态/电子状态）',
-        }),
+        { className: 'sn-note-detail' },
+        h('div', { className: 'sn-note-fields' },
+          field('title', t('noteTitle'), 'sn-note-title', t('noteTitle')),
+          h('label', { className: 'sn-note-tags' },
+            h('span', null, t('noteTags')),
+            field('tags', t('noteTagInput'), 'sn-note-tag-input', t('noteTagHint'))),
+        ),
         // 默认渲染 + 点块改块（t138）；界面上不提供源码/整篇切换（t139）。
         h(BodyEditor, {
           value: draft.body,
@@ -6195,59 +6309,20 @@ window.__ModuleLoader__.load({
             )
           : null,
 
-        h(
-          'div',
-          { className: 'sn-section' },
-          h('h3', null, '题'),
-          // 相关题目：只读展示，可展开。题干与答案就是 Host 给的卡片字段，
-          // 界面上没有任何统计数字（做题次数、对错次数都不在这里）。
-          quizSets.length === 0
-            ? h('div', { className: 'sn-muted', style: { marginTop: 6 } }, '这张 note 还没有相关题目（题目在对话里出）。')
-            : h(
-                'div',
-                { style: { marginTop: 6 } },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'sn-btn',
-                    'data-quiz-toggle': 'true',
-                    onClick: () => props.onToggleQuiz(),
-                  },
-                  props.quizOpen === true
-                    ? `收起相关题目（${quizSets.length} 组）`
-                    : `展开相关题目（${quizSets.length} 组）`,
-                ),
-                props.quizOpen === true
-                  ? quizSets.map((set) =>
-                      h(
-                        'div',
-                        { key: set.id, style: { marginTop: 8 } },
-                        h(
-                          'div',
-                          { className: 'sn-row' },
-                          h('span', { className: 'sn-muted', style: { fontSize: 11.5 } }, `${set.cards.length} 张卡片 · 基于第 ${set.noteRev} 版`),
-                          set.stale
-                            ? h('span', { className: 'sn-badge', 'data-tone': 'warning' }, '与当前正文不一致')
-                            : null,
-                        ),
-                        set.cards.map((card) =>
-                          h(
-                            'div',
-                            {
-                              key: card.index,
-                              className: 'sn-card',
-                              'data-question-card': String(card.index),
-                              style: { marginTop: 6, paddingLeft: 8, borderLeft: '2px solid var(--sn-line)' },
-                            },
-                            h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, card.prompt),
-                            h('div', { className: 'sn-muted', style: { fontSize: 12, marginTop: 2 } }, `参考答案（原文）：${String(card.answer ?? '')}`),
-                          ),
-                        ),
-                      ),
-                    )
-                  : null,
-              ),
+        quizSets.length === 0 ? null : h('section', { className: 'sn-note-questions' },
+          h('button', {
+            type: 'button', className: 'sn-btn', 'data-quiz-toggle': 'true', 'aria-expanded': quizOpen,
+            onClick: () => setQuizOpen(open => !open),
+          }, t(quizOpen ? 'hideQuestions' : 'showQuestions', quizSets.length)),
+          quizOpen ? quizSets.map(set => h('div', { key: set.id },
+            h('div', { className: 'sn-row sn-muted' },
+              t('questionCount', set.cards.length, set.noteRev),
+              set.noteRev < note.rev ? h('span', { className: 'sn-badge', 'data-tone': 'warning' }, t('noteChanged')) : null),
+            set.cards.map(card => h('article', { key: card.index, 'data-question-card': String(card.index) },
+              h(MarkdownBody, { markdown: card.prompt, materialId: note.source?.materialId, onWiki: props.onWikiBody }),
+              h('div', { className: 'sn-answer' }, t('answerLabel')),
+              h(MarkdownBody, { markdown: card.answer, materialId: note.source?.materialId, onWiki: props.onWikiBody }))),
+          )) : null,
         ),
       )
     }

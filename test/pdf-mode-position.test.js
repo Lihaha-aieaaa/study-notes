@@ -9,17 +9,20 @@ test('PDF page input keeps a draft until Enter or blur and can cancel with Escap
   const commit = pdf.slice(pdf.indexOf('      const commitPdfPage'), pdf.indexOf('      const pdfZoomAnchor'))
   const inputEnd = pdf.indexOf("h('span', { className: 'sn-muted' }, `/ ")
   const input = pdf.slice(pdf.lastIndexOf("h('input',", inputEnd), inputEnd).trim().replace(/,$/, '')
-  const create = new Function('h', 'page', 'pages', 'pageDraft', 'setPageDraft', 'goToPage',
+  const create = new Function('h', 'page', 'pages', 'pageDraft', 'setPageDraft', 'goToPage', 't',
     `${commit}; return ${input}`)
   let draft = null
   const visited = []
   const render = () => create((_tag, props) => props, 9, 24, draft, value => { draft = value },
-    next => visited.push(next))
+    next => visited.push(next), key => key)
+  assert.equal(render()['aria-label'], 'readerPage')
   for (const value of ['', '1', '17']) {
     render().onChange({ currentTarget: { value } })
     assert.equal(render().value, value)
     assert.deepEqual(visited, [])
   }
+  render().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true } })
+  assert.deepEqual(visited, [], '输入法确认不能误触跳页')
   render().onKeyDown({ key: 'Enter', preventDefault() {} })
   assert.deepEqual(visited, [17])
   assert.equal(draft, null)

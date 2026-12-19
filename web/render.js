@@ -625,10 +625,14 @@ export function renderMathHtml(latex, displayMode = false) {
 
 // Live Preview needs the source range of each table so it can reveal the
 // original rows on edit. Keep this on the same parser as the note reader.
-export function renderMarkdownTables(markdown) {
+export function renderMarkdownTables(markdown, previous = []) {
   if (!markdown.includes('|')) return []
   const env = {}
   const tokens = md.parse(markdown, env)
+  // Parse the whole document to respect fences, nesting and table boundaries.
+  // Reuse only this editor's last render. Reference links depend on definitions
+  // outside the table, so neither reuse nor retain a key in that case.
+  const lines = env.references ? null : markdown.split(/\r\n?|\n/)
   const tables = []
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]
@@ -636,7 +640,14 @@ export function renderMarkdownTables(markdown) {
     const [fromLine, toLine] = token.map
     let end = index + 1
     while (tokens[end].type !== 'table_close') end++
-    tables.push({ fromLine, toLine, html: md.renderer.render(tokens.slice(index, end + 1), md.options, env) })
+    const source = lines?.slice(fromLine, toLine).join('\n')
+    const old = previous[tables.length]
+    if (source && old?.source === source) {
+      tables.push(old.fromLine === fromLine ? old : { ...old, fromLine, toLine })
+    } else {
+      const html = md.renderer.render(tokens.slice(index, end + 1), md.options, env)
+      tables.push({ fromLine, toLine, source, html })
+    }
     index = end
   }
   return tables

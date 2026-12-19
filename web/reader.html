@@ -5,16 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>学习笔记 · 阅读</title>
     <style>
-      /* Theme tokens come from the Host; the fallbacks keep this page readable
-         when it is opened outside DSH. The layout is deliberately quiet: one
-         column of text, hierarchy from type size and spacing, not from boxes
-         (design doc §4.10 + GenUI's "默认无卡、层级靠字不靠框"). */
+      /* The embedding reader sets color-scheme. Standalone pages follow the system. */
       :root {
-        --sn-bg: var(--dsw-alias-bg-base, #ffffff);
-        --sn-fg: var(--dsw-alias-label-primary, #1b1d22);
-        --sn-muted: var(--dsw-alias-label-secondary, #6b7280);
-        --sn-line: var(--dsw-alias-border-l2, #e3e5ea);
-        --sn-accent: var(--dsw-alias-brand-primary, #4f6bff);
+        color-scheme: light dark;
+        --sn-bg: light-dark(#ffffff, #24231f);
+        --sn-fg: light-dark(#171b20, #e9e6e0);
+        --sn-muted: light-dark(#59636d, #b3aea6);
+        --sn-line: light-dark(#cfd0cc, #3a3833);
+        --sn-accent: light-dark(#4b627a, #8fa8c4);
         --sn-measure: 66ch;
         --sn-tracking: 0.01em;
         --sn-leading: 1.85;
@@ -46,33 +44,34 @@
         transition: width 80ms linear;
       }
       header {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        flex: 0 0 auto;
-        padding: 9px 16px 8px;
-        background: color-mix(in srgb, var(--sn-bg) 92%, transparent);
-        backdrop-filter: blur(6px);
+        flex: none;
+        padding: 6px 10px;
         border-bottom: 1px solid var(--sn-line);
-      }
-      .row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-      .title { font-weight: 650; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .meta { color: var(--sn-muted); font-size: 12px; white-space: nowrap; }
-      .spacer { margin-left: auto; }
-      .ghost {
-        border: 1px solid var(--sn-line);
-        background: transparent;
-        color: var(--sn-muted);
-        border-radius: 7px;
-        padding: 2px 8px;
         font-size: 12px;
+        line-height: 1.5;
+      }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .title, #usage { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .title { font-weight: 600; flex: 1 1 auto; }
+      .meta { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; }
+      .ghost {
+        flex: none;
+        border: 0;
+        background: transparent;
+        border-radius: 6px;
+        padding: 4px 6px;
         cursor: pointer;
       }
-      .ghost:hover { color: var(--sn-fg); }
+      .ghost:hover, .ghost[aria-expanded="true"], .ghost[aria-pressed="true"] {
+        color: var(--sn-accent);
+        background: color-mix(in srgb, var(--sn-accent) 10%, transparent);
+      }
+      button:focus-visible { outline: 2px solid var(--sn-accent); }
 
       /* Token usage: a quiet status line in the header, never over the text.
          It prints a Host number or the literal "拿不到" — no estimates. */
       #usage {
+        flex: 0 0 auto;
         font-size: 11.5px;
         color: var(--sn-muted);
         white-space: nowrap;
@@ -85,10 +84,10 @@
       #usage[data-state="blind"] { color: var(--sn-muted); }
 
       /* 页码跳转：一个小输入框，Enter 就跳；不抢正文的焦点。 */
-      .jump { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sn-muted); }
-      .jump label { white-space: nowrap; }
-      .jump input { width: 52px; padding: 2px 4px; font: inherit; color: var(--sn-fg); background: transparent;
-        border: 1px solid var(--sn-line); border-radius: 6px; text-align: right; }
+      .jump { display: flex; flex: none; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sn-muted); }
+      .jump input::-webkit-inner-spin-button { appearance: none; }
+      .jump input { width: 5ch; min-width: 3em; appearance: textfield; padding: 2px 4px; font: inherit; color: var(--sn-fg); background: transparent;
+        border: 1px solid var(--sn-line); border-radius: 6px; text-align: center; }
       .jump input:focus { outline: 2px solid var(--sn-accent); outline-offset: 1px; }
       .jump-of { white-space: nowrap; }
 
@@ -105,9 +104,11 @@
       .knob input[type="range"] { width: 96px; accent-color: var(--sn-accent); }
       .knob output { min-width: 34px; font-variant-numeric: tabular-nums; color: var(--sn-fg); }
 
-      main { flex: 1 1 auto; overflow: auto; position: relative; scroll-behavior: smooth; }
-      #doc { max-width: var(--sn-measure); margin: 0 auto; padding: 20px 20px 120px; }
-      section.page { padding-bottom: 26px; position: relative; }
+      main { flex: 1 1 auto; min-height: 0; container-type: size; overflow: auto; position: relative; scroll-behavior: smooth; }
+      #doc { max-width: var(--sn-measure); margin: 0 auto; padding: 16px 20px 0; }
+      section.page { padding-bottom: 26px; position: relative; overflow-wrap: anywhere; }
+      /* Leave enough scroll range to reach the start of a short last page. */
+      #doc:not([data-mode="paged"]) section.page:last-child { min-height: 100cqh; padding-bottom: 120px; }
       .sn-search-highlight { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
       .sn-search-highlight span { position: absolute; background: color-mix(in srgb, var(--sn-accent) 45%, transparent); outline: 1px solid var(--sn-accent); }
       section.page + section.page { border-top: 1px solid var(--sn-line); padding-top: 22px; }
@@ -265,14 +266,13 @@
       <div class="row">
         <span class="title" id="book-title">学习笔记</span>
         <span class="meta" id="book-meta"></span>
-        <span class="spacer"></span>
         <span id="usage" role="status" aria-live="off" data-state="idle" title="本会话累计 token（来自宿主）">—</span>
-        <form id="jump-form" class="jump">
-          <label for="page-jump">跳到</label>
-          <input id="page-jump" type="number" min="1" step="1" inputmode="numeric" placeholder="页" aria-label="跳到第几页" />
+        <div class="jump">
+          <input id="page-jump" type="number" min="1" step="1" inputmode="numeric" placeholder="页"
+            aria-label="跳到第几页" aria-describedby="book-meta" title="输入页码后按回车跳转" />
           <span class="jump-of" id="jump-total"></span>
-        </form>
-        <button class="ghost" type="button" id="mode-toggle" aria-pressed="false" title="下滑 / 翻页">下滑</button>
+        </div>
+        <button class="ghost" type="button" id="mode-toggle" aria-pressed="false" title="当前连续阅读，点击切换到单页">连续</button>
         <button class="ghost" type="button" id="layout-toggle" aria-expanded="false">版式</button>
       </div>
       <div id="layout">
@@ -297,7 +297,6 @@
       <ul id="picker-list"></ul>
     </div>
 
-    <div id="jumpdebug" style="font-size:12px;color:#c0392b;padding:2px 12px"></div>
 
     <main id="scroller">
       <div id="doc">
@@ -510,11 +509,12 @@
             const target = Number(startPage) > 0 ? startPage : saved?.page ?? 1
             showOnly(target)
           } else if (saved !== null && !(Number.isFinite(START_PAGE) && START_PAGE > 0)) {
-            window.setTimeout(() => {
-              if (searchOwnsPosition) return
-              scroller.scrollTop = Number(saved.scrollTop) || 0
+            const restore = window.setTimeout(() => {
+              if (searchOwnsPosition || readMode !== 'scroll') return
+              scroller.scrollTo({ top: Number(saved.scrollTop) || 0, behavior: 'instant' })
               updateProgress()
             }, 400)
+            stopPageJump = () => window.clearTimeout(restore)
           }
           const total = payload.pageCount || (payload.pages || []).length
           if (jumpTotal !== null) jumpTotal.textContent = '/ ' + total
@@ -523,7 +523,7 @@
 
         function renderBook(payload) {
           const material = payload.material || {}
-          titleEl.textContent = material.title || '未命名资料'
+          titleEl.textContent = titleEl.title = material.title || '未命名资料'
           const pages = payload.pages || []
           const total = payload.pageCount || pages.length
           metaEl.textContent = '共 ' + total + ' 页' + (material.unit === 'slide' ? '（幻灯片）' : '')
@@ -555,8 +555,13 @@
           mark.textContent = 'P.' + page.index + (page.chars ? ' · ' + page.chars + ' 字' : '')
           section.appendChild(mark)
 
-          const images = (page.images || []).filter((image) => image.ok === true && image.url)
           const parts = String(page.text || '').split('[图]')
+          const images = page.images ?? []
+          // EPUB uses one marker per entry, even for a broken image. Markdown
+          // writes the missing image's alt text instead. Use the full page's
+          // marker count because the reading payload may end halfway through.
+          const markers = page.placeholders?.image ?? parts.length - 1
+          const figures = markers === images.length ? images : images.filter(image => image.ok)
           let blockIndex = 0
 
           for (let i = 0; i < parts.length; i += 1) {
@@ -573,18 +578,14 @@
               appendRichText(node, part.text)
               section.appendChild(node)
             }
-            const image = images[i]
-            if (image !== undefined) {
-              blockIndex += 1
-              section.appendChild(renderFigure(image, page, material, blockIndex))
-            } else if (i < parts.length - 1) {
-              blockIndex += 1
-              const missing = document.createElement('div')
-              missing.className = 'block missing'
-              missing.dataset.block = String(blockIndex)
-              missing.textContent = '[图]（这一处没有抽到可显示的图）'
-              section.appendChild(missing)
-            }
+            if (i === parts.length - 1) break
+            const image = figures[i]
+            blockIndex += 1
+            const figure = image?.ok && image.url
+              ? renderFigure(image, page, material, blockIndex)
+              : missingFigure('[图]（这一处没有抽到可显示的图）')
+            figure.dataset.block = String(blockIndex)
+            section.appendChild(figure)
           }
           return section
         }
@@ -592,7 +593,6 @@
         function renderFigure(image, page, material, blockIndex) {
           const figure = document.createElement('figure')
           figure.className = 'block'
-          figure.dataset.block = String(blockIndex)
           figure.dataset.ref = image.url.replace(/^\/study-notes\/assets\//, '')
           const img = document.createElement('img')
           img.src = image.url
@@ -602,7 +602,9 @@
           // 所以这种打开方式先全部立即加载，让布局一次性定型。
           img.loading = Number.isFinite(START_PAGE) && START_PAGE > 0 ? 'eager' : 'lazy'
           img.addEventListener('error', () => {
-            figure.replaceWith(missingFigure('[图] 这张图取不回来：' + image.url))
+            const missing = missingFigure('[图] 这张图取不回来：' + image.url)
+            missing.dataset.block = String(blockIndex)
+            figure.replaceWith(missing)
           })
           figure.appendChild(img)
           const caption = document.createElement('figcaption')
@@ -769,34 +771,39 @@
         /* ── 位置：进度条 + 页码 + 翻页 ─────────────────────────────── */
 
         function currentPage() {
-          const sections = docBody.querySelectorAll('section.page')
-          if (sections.length === 0) return 0
-          const anchor = scroller.scrollTop + 80
-          let page = Number(sections[0].dataset.page)
-          for (const section of sections) {
-            if (sectionTop(section) <= anchor) page = Number(section.dataset.page)
-            else break
+          // Hidden sections have zero rectangles and cannot identify the page.
+          if (readMode === 'paged') return Number(docBody.querySelector('section.page[data-current="true"]')?.dataset.page) || 0
+          const sections = docBody.getElementsByClassName('page')
+          if (!sections.length) return 0
+          const anchor = scroller.getBoundingClientRect().top + 80
+          let first = 0, last = sections.length - 1
+          while (first < last) {
+            const mid = Math.ceil((first + last) / 2)
+            if (sections[mid].getBoundingClientRect().top <= anchor) first = mid
+            else last = mid - 1
           }
-          return page
+          return Number(sections[first].dataset.page)
         }
 
         let rememberTimer = null
         function updateProgress() {
-          if (rememberTimer === null) {
+          if (readMode === 'scroll' && rememberTimer === null) {
             rememberTimer = window.setTimeout(() => {
               rememberTimer = null
               if (readMode === 'scroll') rememberPosition()
             }, 600)
           }
-          const max = scroller.scrollHeight - scroller.clientHeight
-          const ratio = max <= 0 ? 0 : Math.min(1, scroller.scrollTop / max)
-          progressEl.style.width = (ratio * 100).toFixed(2) + '%'
           const page = currentPage()
-          if (page !== 0 && page !== shownPage) {
+          if (!page) return
+          const total = book?.pageCount || docBody.getElementsByClassName('page').length
+          const max = scroller.scrollHeight - scroller.clientHeight
+          const ratio = readMode === 'paged' ? page / total : max <= 0 ? 0 : Math.min(1, scroller.scrollTop / max)
+          progressEl.style.width = (ratio * 100).toFixed(2) + '%'
+          if (page !== shownPage) {
             shownPage = page
-            const total = book?.pageCount ?? docBody.querySelectorAll('section.page').length
-            const percent = total > 0 ? Math.round((page / total) * 100) : 0
+            const percent = Math.round((page / total) * 100)
             metaEl.textContent = 'P.' + page + ' / ' + total + ' · ' + percent + '%'
+            if (document.activeElement !== jumpInput) jumpInput.value = String(page)
           }
         }
 
@@ -819,118 +826,42 @@
           // 不能算「跳成功」，否则循环收工、等页面显示出来就停在第一页。
           if (scroller.clientHeight <= 0) return false
           const top = Math.max(0, sectionTop(section) - 6)
-          // `main` 上有 `scroll-behavior: smooth`：直接写 scrollTop 会变成动画，
-          // 立刻读回来还是 0，而重试时钟每 300ms 再改一次目标 → 互相打架，
-          // 表现就是「跳页永远停在第一页」（2026-11-09 用 document.title 打点实锤：
-          // rect 已经算出 8772，scrollTop 仍是 0）。跳页必须是瞬时。
-          const previous = scroller.style.scrollBehavior
-          scroller.style.scrollBehavior = 'auto'
-          scroller.scrollTop = top
-          scroller.style.scrollBehavior = previous
+          scroller.scrollTo({ top, behavior: 'instant' })
           updateProgress()
-          return scroller.scrollTop === top || Math.abs(scroller.scrollTop - top) < 2
+          return Math.abs(scroller.scrollTop - top) < 2
         }
 
-        /**
-         * Jump to `?page=` once the page has settled: the first paint knows the
-         * text, later paints know the figures, and only then does "P.12" mean
-         * the same place to the reader as it does to the scrollbar.
-         */
-        /**
-         * 跳到 `?page=`：**重试到成功为止**，不用固定几次延迟。
-         *
-         * 原来只试 [0,200,600,1200,2400]ms 五次：27 页、带大图的讲义加载 + 渲染
-         * 经常超过 2.4s，五次全落空 → 停在第一页（2026-11-09 无头浏览器实锤：
-         * 直接开 `?page=5` 也显示 P.1）。现在每 150ms 试一次，最多 20 秒，
-         * 成功即停；用户自己滚动/点按就放弃，不把人拽回去。
-         */
-        /**
-         * 跳到 `?page=`：**单一时钟反复对齐**，不赌时间点。
-         *
-         * 两个坑都实测过：
-         * ① 原来只试 5 次共 2.4s，27 页大图讲义加载超过它就停在第一页；
-         * ② 跳成功后图片陆续加载，把内容往下撑，刚跳到的位置被推走（要求 P.5 停到 P.3）。
-         * 所以：每 300ms 对齐一次，直到成功 + 成功后继续对齐 20 拍（约 6 秒）。
-         * 用户自己滚动/点按就立刻放弃，不把人拽回去。
-         */
-        /**
-         * 跳到 `?page=`：每 300ms 对齐一次，**直到所有图加载完且位置稳定**。
-         *
-         * 三个坑（都在真机或无头浏览器里实测过）：
-         * ① 原来只试 5 次共 2.4s，27 页大图讲义加载超过它就停在第一页；
-         * ② 跳成功后图片陆续加载把内容撑高，刚跳到的位置被推走（要求 P.5 停到 P.3）；
-         * ③ **用户滚动一下就把循环停了**，而那时图还没加载完 → 之后图片撑开，
-         *    位置滑走，看起来就像「一划就回到第一页」。
-         *
-         * 现在：用户滚动只记一笔，不立刻停；只要还有图没加载完就继续对齐，
-         * 全部图到位且连续 3 拍不动才收工（上限 15 秒）。用户滚到别处也算他的意思，
-         * 所以图到位后就停，不再拽回来。
-         */
+        // Only startup owns an automatic alignment. A manual navigation, including
+        // a wheel gesture while images are still loading, always takes priority.
         function jumpWhenSettled(page) {
           stopPageJump()
-          if (!(Number.isFinite(page) && page > 0)) return
-          let stopped = false
-          let userMoved = false
-          let trailingTicks = 0
-          let lastTop = -1
-          const startedAt = Date.now()
-          scroller.addEventListener('wheel', () => {
-            userMoved = true
-          }, { passive: true, once: true })
-          scroller.addEventListener('touchstart', () => {
-            userMoved = true
-          }, { passive: true, once: true })
-          scroller.addEventListener('pointerdown', () => {
-            userMoved = true
-          }, { passive: true, once: true })
-          // 图加载完立刻再对齐一次，不用等下一拍
-          docBody.addEventListener('load', () => {
-            if (!stopped) jumpToPage(page)
-          }, true)
-          // 标签页从隐藏变可见时会有一次尺寸变化：抓住了立刻补跳
-          let resizeObserver = null
-          if (typeof ResizeObserver === 'function') {
-            resizeObserver = new ResizeObserver(() => {
-              if (!stopped) jumpToPage(page)
-            })
-            resizeObserver.observe(scroller)
+          if (readMode === 'paged' || !(Number.isFinite(page) && page > 0)) return
+          const images = [...docBody.querySelectorAll('img')]
+          let stable = 0, lastTop = -1
+          const started = Date.now()
+          const align = () => {
+            if (Date.now() - started > 60000) return stopPageJump()
+            if (!jumpToPage(page)) return
+            const top = scroller.scrollTop
+            stable = top === lastTop && images.every(image => image.complete) ? stable + 1 : 0
+            lastTop = top
+            if (stable >= 3) stopPageJump()
           }
+          const timer = window.setInterval(align, 300)
+          const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(align) : null
+          stopPageJump = () => {
+            window.clearInterval(timer)
+            resize?.disconnect()
+            docBody.removeEventListener('load', align, true)
+            stopPageJump = () => {}
+          }
+          docBody.addEventListener('load', align, true)
+          resize?.observe(scroller)
+          align()
+        }
 
-          const timer = window.setInterval(() => {
-            if (stopped) {
-              window.clearInterval(timer)
-              return
-            }
-            const pendingImages = [...docBody.querySelectorAll('img')].some((img) => img.complete !== true)
-            const elapsed = Date.now() - startedAt
-            if (userMoved && pendingImages !== true) {
-              stopped = true
-              window.clearInterval(timer)
-              return
-            }
-            if (jumpToPage(page)) {
-              const top = scroller.scrollTop
-              if (pendingImages !== true && top === lastTop) trailingTicks += 1
-              else trailingTicks = 0
-              lastTop = top
-              // 可见调试：跳页到底落在哪（用户截图即可取证，不必开 Console）
-              const debugLine = document.getElementById('jumpdebug')
-              if (debugLine !== null) {
-                const now = currentPage()
-                debugLine.textContent = now === Number(page)
-                  ? ''
-                  : `跳页未到位：要第 ${page} 页，现在 ${now} 页（top=${Math.round(top)} 容器高=${Math.round(scroller.clientHeight)}）`
-              }
-              if (trailingTicks >= 3) {
-                stopped = true
-                window.clearInterval(timer)
-                resizeObserver?.disconnect()
-              }
-              return
-            }
-            if (elapsed > 60000) window.clearInterval(timer)
-          }, 300)
-          stopPageJump = () => { stopped = true; window.clearInterval(timer); resizeObserver?.disconnect() }
+        for (const type of ['wheel', 'touchstart', 'pointerdown']) {
+          scroller.addEventListener(type, () => stopPageJump(), { passive: true })
         }
 
         function nextPage() {
@@ -1176,7 +1107,7 @@
         function applyMode(mode, options) {
           readMode = mode === 'paged' ? 'paged' : 'scroll'
           docEl.dataset.mode = readMode
-          modeToggle.textContent = readMode === 'paged' ? '翻页' : '下滑'
+          modeToggle.textContent = readMode === 'paged' ? '单页' : '连续'
           modeToggle.setAttribute('aria-pressed', String(readMode === 'paged'))
           modeToggle.title = readMode === 'paged'
             ? '当前：翻页模式（← → 或 j k 翻页，点这里切回下滑）'
@@ -1186,18 +1117,19 @@
           } catch {
             /* private mode: the choice simply does not persist */
           }
-          if (readMode === 'paged') showOnly(shownPage || currentPage() || 1)
-          else if (options?.keepPage !== false) jumpToPage(shownPage || currentPage() || 1)
+          if (options?.keepPage === false) return
+          if (readMode === 'paged') showOnly(shownPage || 1)
+          else if (jumpToPage(shownPage || 1)) rememberPosition()
         }
 
         /** 翻页模式：只让第 `page` 页可见，并把滚动条拉回这一页。 */
         function showOnly(page) {
-          const sections = [...docBody.querySelectorAll('section.page')]
-          if (sections.length === 0) return
-          const target = sections.find((section) => Number(section.dataset.page) === Number(page)) ?? sections[0]
-          for (const section of sections) section.dataset.current = String(section === target)
-          shownPage = Number(target.dataset.page)
-          scroller.scrollTop = 0
+          const target = docBody.querySelector('section.page[data-page="' + page + '"]') ?? docBody.querySelector('section.page')
+          if (!target) return
+          const previous = docBody.querySelector('section.page[data-current="true"]')
+          if (previous) previous.dataset.current = 'false'
+          target.dataset.current = 'true'
+          scroller.scrollTo({ top: 0, behavior: 'instant' })
           updateProgress()
           rememberPosition()
         }
@@ -1236,29 +1168,22 @@
             clearSelection(true)
             return
           }
-          // Space / j / PageDown page forward; Shift+Space / k / PageUp back.
-          // Only when the focus is not in an input (the layout sliders).
           const tag = document.activeElement?.tagName
-          if (tag === 'INPUT' || tag === 'TEXTAREA') return
-          const forward = event.key === ' ' || event.key === 'j' || event.key === 'PageDown'
-          const back = event.key === 'k' || event.key === 'PageUp'
-          if (readMode === 'paged') {
-            if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || forward) {
-              event.preventDefault()
-              turnPage(1)
-            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || back) {
-              event.preventDefault()
-              turnPage(-1)
-            }
+          if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'BUTTON' && event.key === ' ')) return
+          const forward = (event.key === ' ' && !event.shiftKey) || event.key === 'j' || event.key === 'PageDown'
+          const back = (event.key === ' ' && event.shiftKey) || event.key === 'k' || event.key === 'PageUp'
+          const next = forward || (readMode === 'paged' && ['ArrowRight', 'ArrowDown'].includes(event.key))
+          const previous = back || (readMode === 'paged' && ['ArrowLeft', 'ArrowUp'].includes(event.key))
+          if (!next && !previous) {
+            if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) stopPageJump()
             return
           }
-          if (forward) {
-            event.preventDefault()
-            nextPage()
-          } else if (back) {
-            event.preventDefault()
-            prevPage()
-          }
+          event.preventDefault()
+          stopPageJump()
+          if (readMode === 'paged') turnPage(next ? 1 : -1)
+          else if (next) nextPage()
+          else prevPage()
         })
 
         /** 翻页模式翻一页（按页码走，不是按像素）。 */
@@ -1266,33 +1191,34 @@
           const sections = [...docBody.querySelectorAll('section.page')]
           const index = sections.findIndex((section) => Number(section.dataset.page) === Number(shownPage))
           const next = sections[Math.max(0, Math.min(sections.length - 1, (index === -1 ? 0 : index) + delta))]
-          if (next !== undefined) {
-            showOnly(Number(next.dataset.page))
-            rememberPosition()
-          }
+          if (next !== undefined) showOnly(Number(next.dataset.page))
         }
 
         modeToggle.addEventListener('click', () => {
+          stopPageJump()
           applyMode(readMode === 'paged' ? 'scroll' : 'paged')
         })
 
         /* 页码跳转：两种模式共用同一页号，Enter 即跳（不刷新、不丢选区）。 */
-        const jumpForm = document.getElementById('jump-form')
         const jumpInput = document.getElementById('page-jump')
         const jumpTotal = document.getElementById('jump-total')
-
-        jumpForm.addEventListener('submit', (event) => {
+        jumpInput.addEventListener('blur', () => { jumpInput.value = shownPage ? String(shownPage) : '' })
+        // This iframe deliberately has no allow-forms. Handle Enter locally.
+        jumpInput.addEventListener('keydown', (event) => {
+          if (event.isComposing) return
+          if (event.key === 'Escape') { jumpInput.blur(); return }
+          if (event.key !== 'Enter') return
           event.preventDefault()
           const page = Number(jumpInput.value)
-          if (!Number.isFinite(page) || page <= 0) return
-          if (readMode === 'paged') {
-            showOnly(page)
-          } else {
-            const ok = jumpToPage(page)
-            if (!ok) showStatus('没有第 ' + page + ' 页', true)
+          if (!Number.isSafeInteger(page) || page < 1 || !docBody.querySelector('section.page[data-page="' + page + '"]')) {
+            showStatus('请输入当前资料中存在的页码')
+            jumpInput.select()
+            return
           }
+          stopPageJump()
+          if (readMode === 'paged') showOnly(page)
+          else if (jumpToPage(page)) rememberPosition()
           jumpInput.blur()
-          rememberPosition()
         })
 
         document.addEventListener('pointerdown', (event) => {
@@ -1344,8 +1270,7 @@
             const mark = paint()
             if (mark) {
               mark.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
-              shownPage = hit.page
-              metaEl.textContent = 'P.' + hit.page + ' / ' + book.pageCount
+              updateProgress()
               readerTabs.savePosition(window.localStorage, SESSION, MATERIAL, { page: hit.page, scrollTop: scroller.scrollTop })
             } else jumpToPage(hit.page)
             const resize = new ResizeObserver(paint)
@@ -1539,7 +1464,7 @@
           }
           detail.push('会话：' + (report.sessionId || '—'))
 
-          setUsage('ok', parts.join(' · '), detail.join('\n'))
+          setUsage('ok', parts[0], [...parts.slice(1), ...detail].join('\n'))
         }
 
         async function pollUsage() {

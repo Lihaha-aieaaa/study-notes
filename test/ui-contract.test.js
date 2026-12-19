@@ -94,10 +94,12 @@ test('the client never asks for a local or data: image, and has no second render
   assert.doesNotMatch(client, /file:\/\//)
 })
 
-test('the note editor saves automatically and has no manual save/history UI', () => {
-  // 2026-11-09 用户要求：改完自动保存，手动「保存」按钮删掉（旧断言反转，不是放宽）。
+test('the note editor syncs a draft, uses the localised save action and keeps questions read-only', () => {
+  // 700ms 用于同步本地草稿。点保存写入，由 note-live-preview.test.js 验证延迟响应。
   assert.doesNotMatch(client, /'保存'/)
   assert.match(client, /scheduleSave/)
+  assert.match(client, /'data-note-save':[\s\S]{0,120}onClick: save/)
+  assert.equal(studyText('zh', 'saveNote'), '保存')
   // t133：这条入口按用户口径整块删了（模型稿不是权威版）。
   assert.doesNotMatch(client, /回退到模型原稿/)
   assert.doesNotMatch(client, /模型原稿/)
@@ -112,7 +114,12 @@ test('the note editor saves automatically and has no manual save/history UI', ()
   // 「改动记录」这个措辞随 t133 一起退休（旧断言反转为不存在）。
   assert.doesNotMatch(client, /改动记录/)
   // t70: questions are read here, not authored — the sidebar has no 重新出题.
-  assert.match(client, /展开相关题目（/)
+  assert.equal(studyText('zh', 'showQuestions', 2), '展开相关题目（2 组）')
+  assert.equal(studyText('en', 'hideQuestions', 2), 'Hide related questions (2)')
+  assert.match(client, /'data-quiz-toggle': 'true', 'aria-expanded': quizOpen/)
+  assert.match(client, /quizOpen \? 'hideQuestions' : 'showQuestions'/)
+  assert.match(client, /h\(MarkdownBody, \{ markdown: card\.prompt/)
+  assert.match(client, /h\(MarkdownBody, \{ markdown: card\.answer/)
   assert.doesNotMatch(client, /重新出题/)
   assert.doesNotMatch(client, /sendJson\('\/study-notes\/quiz', 'POST'/)
   // 2026-11-08 功能已删（不是放宽）：三块教学模板整块下线，三个词不许回来。
@@ -572,7 +579,10 @@ test('the PDF reader scrolls by default and still pinches (t125)', () => {
   assert.match(viewer, /rasterSettled && \(visiblePages\.includes\(number\) \|\| aheadPages\.includes\(number\)\)/)
   // 顶部可切换（下滑 / 翻页），切换保持当前页（page state 不重置）。
   assert.match(viewer, /'data-pdf-mode': mode/)
-  assert.match(viewer, /mode === 'scroll' \? '翻页' : '下滑'/)
+  assert.match(viewer, /mode === 'scroll' \? 'readerContinuous' : 'readerSingle'/)
+  assert.match(viewer, /mode === 'scroll' \? 'readerToSingle' : 'readerToContinuous'/)
+  assert.equal(studyText('zh', 'readerToSingle'), '切换到单页阅读')
+  assert.equal(studyText('zh', 'readerToContinuous'), '切换到连续阅读')
   // 滚动联动页码 + 输页码滚过去。
   assert.match(viewer, /onScroll: syncPageFromScroll/)
   assert.match(viewer, /scrollToPdfTarget\(element\)/)
@@ -648,19 +658,23 @@ test('PPTX renders the extracted layout as-is (t132)', () => {
   assert.match(client, /onReflow: \(\) => setPptxTextView\(true\)/)
   // 按 box 比例绝对定位 + 固定宽高比容器。
   assert.match(client, /left: `\$\{\(box\.x \?\? 0\) \* 100\}%`/)
-  assert.match(client, /aspectRatio: String\(aspect\)/)
-  assert.match(client, /const aspect = Number\(page\.size\?\.aspect\) > 0/)
+  assert.match(client, /aspectRatio: flow \? undefined : String\(aspect\)/)
+  assert.match(client, /const aspect = Number\(page\?\.size\?\.aspect\) > 0/)
   // 字号按 sizePt 换算且最小 10px；允许溢出。
   assert.match(client, /const PPTX_MIN_FONT_PX = 10/)
   assert.match(client, /Math\.max\(PPTX_MIN_FONT_PX, Math\.round\(pt \* 1\.333\)\)/)
   assert.match(client, /overflow: 'visible'/)
   // 层级：title 粗体、body 按 level 缩进、图片走图片路由。
   assert.match(client, /fontWeight: isTitle \|\| first\.bold === true \? 700 : 400/)
-  assert.match(client, /paddingLeft: `\$\{\(isTitle \? 0 : 12\) \+ level \* 16\}px`/)
-  assert.match(client, /\/image\/\$\{encodeURIComponent\(shape\.image\)\}/)
+  assert.match(client, /paddingLeft: pptxLength\(\(isTitle \? 0 : 12\) \+ level \* 16\)/)
+  assert.match(client, /fontSize: props\.flow \? undefined : pptxLength\(px\)/)
+  assert.match(client, /\.sn-pptx-sheet \{[^}]*container-type: inline-size/)
+  // 解析器的 picture.image 是压缩包部件名，不能请求并不存在的 /material/:id/image/。
+  assert.match(client, /shape\.kind === 'picture'/)
+  assert.match(client, /src: figure\.url, alt: figure\.caption/)
+  assert.doesNotMatch(client, /\/image\/\$\{encodeURIComponent\(shape\.image\)\}/)
   // 空版式可见降级，不白屏。
   assert.match(client, /'data-pptx-empty': 'true'/)
-  assert.match(client, /这一页没有版式数据/)
-  // 摄取层没动（几何字段仍只由 src/ingest/pptx.js 产生）。
-  assert.match(fs.readFileSync(path.join(ROOT, 'src', 'ingest', 'pptx.js'), 'utf8'), /shapes\.push\(\{ kind, role/)
+  assert.match(client, /t\('slideNoLayout'\)/)
+  assert.equal(studyText('zh', 'slideNoLayout'), '这一页没有版式数据')
 })

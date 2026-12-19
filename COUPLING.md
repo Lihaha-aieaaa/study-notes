@@ -348,6 +348,10 @@
 
 | 调用方 | 接口与方向 | 原因与移除条件 | 验证 |
 |---|---|---|---|
+| `PptxPage` → `/study-notes/material/<id>?page=` | 用 `page.shapes[].box` 排版，仅在图片形状数与 `page.images` 长度一致时按原顺序取可用的 `url`。继承的尺寸不可用时按内容顺序排列。 | 沿用现有图片接口，避免把文件内路径当作 URL。形状能直接提供素材 ID 时可移除顺序匹配。 | `test/reader-navigation.test.js` 覆盖缺图、数量不一致、无尺寸和正常坐标。 |
+| `web/reader.html` → 资料页的 `text`、`placeholders.image` 与 `images` | 按整页图标记数区分 EPUB 缺图占位和 Markdown 缺图说明，只为当前文本中的标记插图。 | 避免缺图挤占下一张图或截断页提前显示后面的图。若标记自带图片 ID，可移除计数判断。 | `test/reader-navigation.test.js` 缺首图、截断、块序号。 |
+| `CodeEditor` → `web/render.js` 的 `renderMarkdownTables` | 同一编辑器传上次表格列表。文档修改后重新解析边界，仅复用同位置、同源码且无外部引用定义的表格 HTML。 | 避免输入时重复渲染未改动的公式。替换编辑器或表格解析器时移除。 | `test/note-live-preview.test.js` 覆盖引用定义、焦点和源码修改。 |
+| `NotesTab` → `PUT /study-notes/note/<id>` | 提交 `rev` 与改动字段，用响应中的 `note` 更新版本和已保存字段，沿用详情里的来源信息。只回填本次提交后未再改过的字段。 | 避免多读一次详情及覆盖新输入。写入接口不再返回笔记时须调整同步逻辑。 | `test/note-live-preview.test.js` 覆盖保存中输入、版本冲突和返回列表。隔离浏览器验证再次保存。 |
 | `MaterialSearch` → `/study-notes/material/<id>?search=` → `ReaderTab` | 搜索指定资料 ID；返回每处 `{page,occurrence,before,match,after}`，occurrence 为页内0起序号。组件按会话/资料挂载，旧响应淘汰；上下项循环仅修改本标签search目标。 | 复用解析缓存与本地页码导航，不走宿主打开队列。替换资料接口时同步替换。 | 双资料、同页/跨页、大小写、反序回包、清空/卸载、首尾循环和键盘。 |
 | `PdfPage` / `PptxPage` / `web/reader.html` → `web/search-highlight.js` → `web/text-search.js` | DOM 呈现调用纯匹配函数，把当前页序号映射到原始文字范围，以覆盖层高亮；不修改原文、DOM文字或选区。 | 与接口共用字面量/大小写/NFKC规范，避免独立匹配规则漂移。统一阅读引擎替换时移除适配。 | 连字、跨span、PDF BR、重复词；排除重排附加图注和占位符。 |
 | `ReaderTab` ↔ 本标签 `web/reader.html` | `search` 消息携带materialId/sessionId/当前命中/revision，iframe检查同源、parent和双ID；回执检查frame和revision。同页上下项不重建iframe，清空撤销旧高亮。 | 复用已有受控iframe协议；不广播搜索、不写共享当前资料。停用iframe时移除。 | 多资料及会话拒收错帧消息，启动恢复不覆盖搜索，翻页模式状态和目标页一致。 |
