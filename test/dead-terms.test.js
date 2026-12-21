@@ -45,11 +45,7 @@ function collectFiles(root = PLUGIN_ROOT) {
           continue
         }
         if (!entry.extensions.some((extension) => name.endsWith(extension))) continue
-        // docs/ 用仓库相对路径报出来，别的用插件相对路径。
-        const relPath = entry.prefix === undefined
-          ? path.join(entry.dir, relative, name)
-          : path.join(entry.prefix, path.relative(base, absolute))
-        push(absolute, relPath)
+        push(absolute, path.join(entry.dir, relative, name))
       }
     }
     walk(base, '')

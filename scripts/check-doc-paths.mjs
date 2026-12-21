@@ -10,31 +10,16 @@
  * continuously, not rediscovered by accident. So the audit lives here, and
  * `test/doc-paths.test.js` runs it inside `node --test`.
  *
- * ## What is scanned
- *
- * | scanned | why |
- * |---|---|
- * | `plugins/study-notes/README.md` | the plugin's own document |
- * | `docs/学习笔记插件-*.md` | the design/decision/tables docs next to it |
- *
- * Not scanned, on purpose:
- * - `plugins/study-notes/COUPLING.md` — its machine section is generated and a
- *   dedicated guard (`test/coupling.test.js`) already compares it to the real
- *   import graph; scanning it here would report the same drift twice;
- * - `evidence/**` binaries (screenshots, JSON) — they are *the* evidence, not
- *   documents that reference paths; a screenshot number like `evidence/20` is not
- *   a file name (see the `screenshot-number` whitelist class);
- * - `node_modules`, `.git`, `src/**`, `web/**`, `client.js` — code, not documents.
+ * Scan README.md and Markdown under the public docs/ and skills/ directories.
+ * COUPLING.md is covered separately by test/coupling.test.js.
  *
  * ## What is extracted
  *
  * 1. **Backticked tokens** (`` `src/foo.js` ``) that look like repository paths:
- *    they start with a known root (`src/ scripts/ test/ web/ evidence/ docs/`) or
+ *    they start with a known root (`src/ scripts/ test/ web/ evidence/ docs/ skills/`) or
  *    are one of the plugin's root files.
- * 2. **Tree rows**: a line inside a `├──` / `└──` tree that names a full path
- *    (`├── src/order.js`). Nested rows in the README's tree print only a base
- *    name (`│   ├── define.js`) and are therefore **not** resolvable — that is a
- *    documented limitation, not a silent skip.
+ * 2. Directory trees rooted at a known path, including nested filenames.
+ * 3. Local scripts and tests in runnable Node commands.
  *
  * A `:12` / `:12-18` suffix is a line reference, so it is stripped before the
  * existence check (`src/figures.js:68` → `src/figures.js`).
@@ -53,16 +38,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-/** `plugins/study-notes` */
 export const PLUGIN_ROOT = path.resolve(HERE, '..')
-/** repository root (`牢状元/`) */
-export const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..')
 
 /** Roots whose paths belong to the repository (and are worth checking). */
-const KNOWN_ROOTS = ['src/', 'scripts/', 'test/', 'web/', 'evidence/', 'docs/']
+const KNOWN_ROOTS = ['src/', 'scripts/', 'test/', 'web/', 'evidence/', 'docs/', 'skills/', 'locale/', 'test-support/']
 
 /** Root files that are legitimately referenced by name. */
-const ROOT_FILES = new Set(['index.js', 'client.js', 'package.json', 'README.md', 'COUPLING.md'])
+const ROOT_FILES = new Set(['index.js', 'client.js', 'package.json', 'README.md', 'COUPLING.md', 'cordis.patch.yml', 'icon.svg'])
 
 /**
  * Whitelist classes. Each entry says what it excuses and why, and is checked for
@@ -76,29 +58,10 @@ export const WHITELIST = Object.freeze([
   },
   {
     kind: 'host-repo',
-    pattern: /^src\/client\//,
+    pattern: /^src\/client\/conversation-draft\.ts(?::\d+)?$/,
     reason: '`src/client/conversation-draft.ts` 这类路径属于 Harness 宿主仓库（app.asar 里的源码），不在本插件内；插件里若真出现 `src/client/` 则说明目录结构变了，须人工核对',
   },
-  {
-    kind: 'screenshot-number',
-    pattern: /^evidence\/\d+$/,
-    reason: '`evidence/20` 是截图编号（`evidence/20–27` 这种区间写法），不是文件名；要求 `evidence/` 目录存在',
-  },
-  {
-    kind: 'placeholder',
-    pattern: /[<>{}]|\$[A-Z_]+/,
-    reason: '示例占位符（`<materialId>`、`$DSH_HOME`、`{…}`），描述的是运行时值而不是仓库里的一条路径',
-  },
-  {
-    kind: 'planned',
-    path: 'web/course-graph-page.js',
-    pattern: /^web\/course-graph-page\.js$/,
-    reason: '设计稿 §2 里的目标文件名，尚未实现（t4 的图谱页做在 reader.html 的标签页里）；本条必须在文件真被建出来时立刻失效并删除',
-  },
 ])
-
-/** A directory reference like `evidence/` or `scripts/`. */
-const DIRECTORY_REF = /\/$/
 
 /**
  * Classify one reference.
@@ -122,7 +85,7 @@ export function classifyReference(raw) {
  *
  * @param {string} text
  * @param {string} filePath Path used in messages (repo-relative).
- * @returns {{ file: string, line: number, reference: string, checkable: string|null, whitelist: string|null, source: 'backtick'|'tree' }[]}
+ * @returns {{ file: string, line: number, reference: string, checkable: string|null, whitelist: string|null, source: 'backtick'|'tree'|'command' }[]}
  */
 export function extractReferences(text, filePath) {
   const found = []
@@ -135,11 +98,32 @@ export function extractReferences(text, filePath) {
     found.push({ file: filePath, line, source, ...classified })
   }
 
+  const directories = []
   for (const [index, line] of lines.entries()) {
     const lineNumber = index + 1
-    // 1) tree rows that name a full path
-    const tree = /^[\s│├└─]*(?:src|scripts|test|web|evidence|docs)\/[^\s#]+/.exec(line)
-    if (tree) record(tree[0].replace(/^[\s│├└─]+/, ''), lineNumber, 'tree')
+    // Resolve nested names only inside a documented repository directory.
+    const tree = /^((?:[│ ]   )*)[├└]──\s+([^\s#]+)/.exec(line)
+    if (tree) {
+      const depth = tree[1].length / 4
+      directories.length = depth
+      const name = tree[2]
+      const parent = depth === 0 ? '' : directories[depth - 1]
+      if (parent !== undefined) {
+        const relative = parent + name
+        if (KNOWN_ROOTS.some((root) => relative.startsWith(root)) || ROOT_FILES.has(relative)) {
+          record(relative, lineNumber, 'tree')
+          if (relative.endsWith('/')) directories[depth] = relative
+        }
+      }
+    } else if (!line.startsWith('│')) {
+      directories.length = 0
+    }
+    // Check script and test paths in the runnable Node examples as well.
+    if (/^\s*node\s/.test(line)) {
+      for (const token of line.trim().split(/\s+/)) {
+        if (/^(?:test|scripts)\//.test(token)) record(token, lineNumber, 'command')
+      }
+    }
     // 2) backticked tokens
     for (const match of line.matchAll(/`([^`\n]+)`/g)) {
       const token = match[1].trim()
@@ -153,45 +137,26 @@ export function extractReferences(text, filePath) {
 }
 
 /**
- * Does a reference exist, checking the plugin root and then the repository root?
- *
- * @param {string} reference
- * @param {{ pluginRoot?: string, repoRoot?: string }} [roots]
- * @returns {{ exists: boolean, resolved: string|null }}
+ * Resolve references only inside the standalone checkout.
  */
-export function resolveReference(reference, roots = {}) {
-  const pluginRoot = roots.pluginRoot ?? PLUGIN_ROOT
-  const repoRoot = roots.repoRoot ?? REPO_ROOT
+export function resolveReference(reference, { pluginRoot = PLUGIN_ROOT } = {}) {
   const relative = reference.replace(/:\d+(?:[-,]\d+)*$/, '')
-  const candidates = DIRECTORY_REF.test(relative)
-    ? [path.join(pluginRoot, relative), path.join(repoRoot, relative)]
-    : [path.join(pluginRoot, relative), path.join(repoRoot, relative)]
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return { exists: true, resolved: candidate }
-  }
+  const candidate = path.resolve(pluginRoot, relative)
+  const inside = !relative.split(/[\\/]/).includes('..') && !path.isAbsolute(relative)
+  if (inside && fs.existsSync(candidate)) return { exists: true, resolved: candidate }
   return { exists: false, resolved: null }
 }
 
-/**
- * Documents this guard reads.
- *
- * @param {{ repoRoot?: string, pluginRoot?: string }} [roots]
- * @returns {string[]} Absolute paths, sorted.
- */
-export function documents(roots = {}) {
-  const pluginRoot = roots.pluginRoot ?? PLUGIN_ROOT
-  const repoRoot = roots.repoRoot ?? REPO_ROOT
-  const files = []
-  const readme = path.join(pluginRoot, 'README.md')
-  if (fs.existsSync(readme)) files.push(readme)
-  const docsDir = path.join(repoRoot, 'docs')
-  if (fs.existsSync(docsDir)) {
-    for (const entry of fs.readdirSync(docsDir).sort()) {
-      if (!entry.startsWith('学习笔记插件-') || !entry.endsWith('.md')) continue
-      files.push(path.join(docsDir, entry))
+export function documents({ pluginRoot = PLUGIN_ROOT } = {}) {
+  const files = [path.join(pluginRoot, 'README.md')]
+  for (const dir of ['docs', 'skills']) {
+    const base = path.join(pluginRoot, dir)
+    if (!fs.existsSync(base)) continue
+    for (const entry of fs.readdirSync(base, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.md')) files.push(path.join(entry.parentPath, entry.name))
     }
   }
-  return files
+  return files.sort()
 }
 
 /**
@@ -199,7 +164,6 @@ export function documents(roots = {}) {
  *
  * @param {{
  *   pluginRoot?: string,
- *   repoRoot?: string,
  *   texts?: { file: string, text: string }[],
  * }} [options] `texts` replaces the on-disk documents (used by the tests).
  * @returns {{
@@ -212,10 +176,10 @@ export function documents(roots = {}) {
  * }}
  */
 export function check(options = {}) {
-  const roots = { pluginRoot: options.pluginRoot, repoRoot: options.repoRoot }
+  const roots = { pluginRoot: options.pluginRoot ?? PLUGIN_ROOT }
   const sources = options.texts
     ?? documents(roots).map((absolute) => ({
-      file: path.relative(REPO_ROOT, absolute),
+      file: path.relative(roots.pluginRoot, absolute).split(path.sep).join('/'),
       text: fs.readFileSync(absolute, 'utf8'),
     }))
 
@@ -291,30 +255,6 @@ export function checkWhitelist(input) {
         }
       }
     }
-    if (entry.kind === 'screenshot-number') {
-      const evidence = path.join(input.roots.pluginRoot ?? PLUGIN_ROOT, 'evidence')
-      if (!fs.existsSync(evidence)) {
-        issues.push({
-          kind: entry.kind,
-          pattern: String(entry.pattern),
-          reason: entry.reason,
-          problem: '截图编号豁免依赖 evidence/ 目录存在，但它不存在了',
-        })
-      }
-    }
-    if (entry.path !== undefined) {
-      // A concrete entry (e.g. a planned file) must still be absent: the day it
-      // appears, the exemption is a lie and must be deleted.
-      const resolved = resolveReference(entry.path, input.roots)
-      if (resolved.exists) {
-        issues.push({
-          kind: entry.kind,
-          pattern: entry.path,
-          reason: entry.reason,
-          problem: `${entry.path} 现在真实存在了——白名单条目已失效，删掉它让守卫直接检查这条引用`,
-        })
-      }
-    }
     if (entry.kind === 'host-repo') {
       const insidePlugin = path.join(input.roots.pluginRoot ?? PLUGIN_ROOT, 'src', 'client')
       if (fs.existsSync(insidePlugin)) {
@@ -334,12 +274,11 @@ export function checkWhitelist(input) {
  * Number of real files matching a simple glob (single `*` per segment).
  *
  * @param {string} reference
- * @param {{ pluginRoot?: string, repoRoot?: string }} roots
+ * @param {{ pluginRoot?: string }} roots
  * @returns {number}
  */
 export function globMatches(reference, roots = {}) {
   const pluginRoot = roots.pluginRoot ?? PLUGIN_ROOT
-  const repoRoot = roots.repoRoot ?? REPO_ROOT
   const pattern = reference.trim()
   const segments = pattern.split('/')
   const walk = (base, index) => {
@@ -370,11 +309,8 @@ export function globMatches(reference, roots = {}) {
     }
     return total
   }
-  if (!pattern.includes('/')) return 0
-  const base = fs.existsSync(path.join(pluginRoot, segments[0]))
-    ? pluginRoot
-    : repoRoot
-  return walk(base, 0)
+  if (!pattern.includes('/') || segments.includes('..') || path.isAbsolute(pattern)) return 0
+  return walk(pluginRoot, 0)
 }
 
 /**

@@ -30,7 +30,7 @@
 - 在当前资料内搜索，按 Enter 找下一处，按 Shift+Enter 回到上一处。跨文字块的匹配也能正确高亮。
 - 笔记打开即可阅读，点击正文或表格行可编辑。按「保存」后继续输入的内容保留在编辑框里，再按一次「保存」写入。
 
-**开发验证**　使用 Node.js 24 或更新版本。要单独核对本次改动，在仓库根目录运行
+**开发验证**　在独立仓库根目录使用 Node.js 24 或更新版本运行 `node --test`。也可以单独检查以下功能。
 
 ```sh
 node --test test/quiz-next.test.js test/fire.test.js test/quiz-follow-up.test.js test/study-links.test.js
@@ -38,9 +38,10 @@ node --test test/material-search-ui.test.js test/text-search.test.js test/reader
 node scripts/check-tdz.mjs
 node scripts/check-scope.mjs
 node scripts/coupling-report.mjs --check
+node scripts/check-doc-paths.mjs
 ```
 
-下文保留原项目的技术记录。独立仓库没有附带原项目的内部文档、历史截图和教材。直接运行全量测试时，依赖这些文档的路径与旧词白名单检查会报缺项，缺少本地教材的样本测试会跳过。
+公开版只检查本仓库的文件，不需要原项目的内部文档或历史截图。没有提供样本教材时，真实教材测试会标为跳过。下文保留原项目的技术记录，历史测试数量仅对应当时的版本。
 
 
 ## 0. 现状一句话
@@ -215,7 +216,7 @@ v15 升级在原有备份及事务机制下重算有完整历史的旧排期，�
 ## 1. 目录骨架
 
 ```
-plugins/study-notes/
+study-notes/
 ├── package.json          # 双半边的清单：dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # 只插一行：Host 半边（client 半边不插行，见 §2）
 ├── index.js              # Host 半边：apply(ctx, config)；再导出摄取层入口
@@ -306,12 +307,7 @@ plugins/study-notes/
 │   ├── seed-demo.mjs     # ← t4：往一个数据目录播种一本真教材 + 几张 note（证据用）
 │   ├── cdp.mjs           # ← t4：CDP 驱动（零依赖，Node 自带 WebSocket）
 │   ├── evidence.mjs      # ← t4：15 步真页面跑批，每步截图 + 读数（§12）
-│   ├── evidence-graph.mjs# ← t8：8 步图谱跑批（三视图/空节/芯片计数/开 note/确定性，§14.6）
-│   ├── evidence-draft.mjs# ← t16：4 步草稿证据（真会话里写进输入框 + 失败时不说谎，§12.9）
-│   ├── diagnose-text-fidelity.mjs # ← ingest 侧：逐页文字保真度诊断（§6 相关读数用；不进包）
-│   ├── evidence-two-frames.mjs # ← t20：分栏两个阅读窗，各点一次只写一份草稿（§12.10）
-│   ├── evidence-multi-segment.mjs # ← t25：多段累积/两种提示（§12.11；上限与整节按钮 t53 已撤）
-│   └── evidence-search.mjs # ← t35：图谱与列表的检索框实测（§12.13）
+│   └── diagnose-text-fidelity.mjs # ← ingest 侧：逐页文字保真度诊断（§6 相关读数用；不进包）
 ├── test/
 │   ├── manifest.test.js  # 清单/补丁/文件/图标结构测试（含"src 里每个模块都被 files 覆盖"）
 │   ├── host.test.js      # apply() 的桩上下文冒烟 + 阅读页响应 + 数据目录优先级
@@ -352,19 +348,12 @@ plugins/study-notes/
 `src/` 下的全部模块（含 `src/ingest/**` 与 `src/tools/**`），所以新增 src 模块不需要动 `files`；
 `manifest.test.js` 有一条专门守这个覆盖关系。
 
-**哪些进树、哪些不进（两句话）：**
-
-1. **进树的**：运行时（`index.js`、`client.js`、`src/**`、`web/`、`locale/`）＋ `test/**` 测试文件＋
-   `scripts/` 下的**取证工具**（`cdp.mjs`、`seed-demo.mjs`、`evidence.mjs`、`evidence-graph.mjs`、
-   `evidence-draft.mjs`、`evidence-two-frames.mjs`、`verify-tools.mjs`、`verify-usage.mjs`、
-   `diagnose-text-fidelity.mjs`）——它们是要被复跑的命令，名字得能查到。
-2. **不进树的**：`evidence*/` 整目录（截图、`steps.json`、`*.txt`、`driver-*.mjs`/`t18-*.mjs` 这类一次性驱动）
-   与 `scripts/*-record.json` 这类**命令产物**——它们由命令重跑生成，写进树会让树每跑一次取证就变一次。
+目录树列出主要模块。截图与本机的临时运行记录不随源码发布。
 
 **行号自查（改完 README 跑一次）：**
 
 ```bash
-grep -nEo '(src|test|scripts)/[A-Za-z0-9._/-]+\.(js|mjs):[0-9]+' plugins/study-notes/README.md
+grep -nEo '(src|test|scripts)/[A-Za-z0-9._/-]+\.(js|mjs):[0-9]+' README.md
 # 期望：无输出
 ```
 
@@ -877,7 +866,7 @@ if (typeof document !== "undefined") ctx.effect(() => observeSidebarFocus(docume
 | 芯片放 `conversation.input.attachments` | **不能**（`single`，已被附件插件占） | `ui-conversation/lib/client.js:20096`；`ui-attachment/lib/client.js:901` |
 | 插件客户端代码能否给宿主页挂全局监听 | **能**（但看不进 iframe） | `sidebar-right/lib/client.js:4981`；`dsh-better-sidebar/src/client/AnchoredPopover.tsx:131` |
 | 芯片在「点发送」时自动消失 | **未验证／未实现**（宿主没有发送钩子给插件） | — |
-| dock 那个槽位在实机上真的画出芯片 | **能**（t4 装进隔离 profile 后真看到，见 §12.3） | `evidence/04-chip-reader-selection.png`、`06-chip-with-figure.png`、`07-chip-graph-selection.png` |
+| 输入框上方能否显示选区 | 能，见 §12.3 | 选区回归测试见 `test/selections.test.js` |
 
 ## 6. 事实六：资料摄取层（t2）
 
@@ -1098,7 +1087,7 @@ result.metadata            // §6.4 那些字段 + evidence
    - **4 分量（CMYK/YCCK，Adobe APP14）**：浏览器会画成**近黑矩形**（样本是反相 CMYK，没人替它取反）。
      这类必须自己解码、转 RGB 再出 PNG：`src/ingest/jpeg/decoder.js`（纯 JS 基线解码）+ `png.js`。
      真教材实测：73 张这种图，修前 74 张里只有 1 张（灰度那张）看得见；修后 74/74 可显示，
-     浏览器 canvas 实测 meanLum 中位数 187.2、近黑 0 张（`evidence-t14/`）。
+     浏览器 canvas 实测 meanLum 中位数 187.2、近黑 0 张。
    - 8 位 `DeviceRGB`/`DeviceGray` 的 `FlateDecode` 位图同样重编码成 PNG。
    - **JBIG2 / CCITT / JPX / LZW 不解码**，只留 `[图]` + `reason`；渐进式 4 分量 JPEG 也拒绝
      （`jpeg-cmyk:progressive`），绝不发黑块。中文扫描教材大量用 JBIG2，所以扫描版的"图能显示"
@@ -1126,7 +1115,6 @@ result.metadata            // §6.4 那些字段 + evidence
     `isControlCode` / `finaliseRun`，`content.js` 的 `reason: 'control-character'`）。
     实测：数学八下从 711 个（84 页）降到 0，代价是 `[?]` 从 310 涨到 584（+274，按 run 计）；
     物理选必三本来就没有，242 → 242 未变，`[图]`/`[公式]` 两本都不变。
-    证据：`evidence-t18/`（脚本 + 八个 JSON，含改前/改后与时点）。
 13. **Markdown 只测了自写样例**：11 条测试全是我们自己造的字符串，没有拿真实笔记库
     （Obsidian/思源导出、含表格与脚注的长文）跑过。已知没做：**引用式图片**（`![a][id]` +
     `[id]: path`）、**HTML 块**（`<img>`、`<details>`）、**表格对齐**、**脚注**、
@@ -1208,7 +1196,7 @@ v18 在彻底删除笔记时一并清除该笔记的全部评分，升级时清�
 
 schema **v16**：增加 `learning_step` / `good_count`。旧行全部标为已毕业，保留原due和记忆；新笔记从0开始。升级前复制数据库及存在的WAL/SHM，读回做完整性、版本、各表行数核验；事务内升级后再核对旧行。原评分流水不改写，切配置或更正旧评分不会把旧笔记当新学习。旧内置步骤数组转换为当前默认，其余自定义数组保留。
 
-采用的是 Anki 的学习步骤推进方式；仍按精确时刻入队，不实现 Anki 的跨日队列取整或随机扰动。规则来源：[Anki 学习步骤说明](https://docs.ankiweb.net/manual/deck-options#learning-steps)。验收见 `docs/学习笔记插件-派单-Anki学习阶段-20261117.md` 顶部补充；其下原派单保留作历史。
+采用的是 Anki 的学习步骤推进方式；仍按精确时刻入队，不实现 Anki 的跨日队列取整或随机扰动。规则来源：[Anki 学习步骤说明](https://docs.ankiweb.net/manual/deck-options#learning-steps)。步骤推进与毕业评分的回归测试见 `test/learning-state.test.js`。
 
 ### 7.1.6 出题的两条硬要求（2026-11-11）
 
@@ -1387,7 +1375,7 @@ note 的 `images` 列存的是编号（不是文件路径），note 页里再拼
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
-  plugins/study-notes/scripts/verify-tools.mjs
+  scripts/verify-tools.mjs
 ```
 
 它做的事：`createRequire` 从 `app.asar/dsh/package.json` 取 `@deepseek-ai/cordis` 与
@@ -1489,14 +1477,11 @@ note 落盘与摄取的 `cache/`、`assets/` 是**同一棵树下的两个区**�
 只用 Node 内置 test runner（`node:test` + `node:assert/strict`），**不装任何东西、不走 pnpm**。
 
 ```bash
-# 从仓库根跑（推荐，写进 CI/交接单用这条）
-node --test "plugins/study-notes/test/**/*.test.js"
-
-# 或者进插件目录跑（`package.json` 的 `scripts.test` 就是 `node --test`）
-cd plugins/study-notes && node --test
+# 全量测试
+node --test
 
 # 只跑某个文件
-node --test plugins/study-notes/test/db.test.js
+node --test test/db.test.js
 ```
 
 **实测记录**（2026-11-08 **11:34:57 GMT**，`node v26.7.0`；宿主运行时为 Node 24.21.0）。
@@ -1504,9 +1489,8 @@ node --test plugins/study-notes/test/db.test.js
 
 | 数字 | 由哪条命令产出 | 本轮读数 |
 |---|---|---|
-| 测试项数 | `cd plugins/study-notes && node --test "test/**/*.test.js"` | **285 项全过，0 失败 0 跳过**（t35 实测） |
-| **裸跑**（不带 glob，队长要的那条） | `cd plugins/study-notes && node --test` | 同样 **285 项全过，0 失败 0 跳过**（2026-11-08 12:34 GMT；并发方的 coupling/figure-wording-guard 等也一并算进去了） |
-| 仓库根复跑 | `node --test "plugins/study-notes/test/**/*.test.js"` | 同样 **217 项全过**（同一批文件，只是 cwd 不同） |
+| 测试项数 | `node --test "test/**/*.test.js"` | **285 项全过，0 失败 0 跳过**（t35 实测） |
+| **裸跑**（不带 glob，队长要的那条） | `node --test` | 同样 **285 项全过，0 失败 0 跳过**（2026-11-08 12:34 GMT；并发方的 coupling/figure-wording-guard 等也一并算进去了） |
 | `.js` / `.mjs` 文件数 | `find . -name '*.js' -not -path './node_modules/*' \| wc -l`（`.mjs` 同理） | **86 个 `.js` + 16 个 `.mjs`** |
 | 目录内文件总数 | `find . -type f -not -path './node_modules/*' \| wc -l` | **215 个**（含 `evidence*` 截图与夹具） |
 | 语法检查 | 对上面 `find` 出来的每个 `.js`/`.mjs` 逐个 `node --check` | 全部通过（0 失败） |
@@ -1531,7 +1515,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
   放里面会让项数虚增（t2 时"58 项"会虚增成 61，实测过），数字就不干净了；
 - `scripts/verify-tools.mjs` **不进 `node --test`**：它需要宿主 app bundle 里的 `@deepseek-ai/*`，
   在只有 Node 的机器上跑不起来。它是一次显式的验算，不是每个提交都要跑的门；
-- **`node --test plugins/study-notes/test/`（传目录）在 Node 26 上会报 `MODULE_NOT_FOUND`**：
+- **`node --test test/`（传目录）在 Node 26 上会报 `MODULE_NOT_FOUND`**：
   新版把位置参数当 glob/文件，不再当目录递归。旧写法别用。
 - **10 个工具**（§4.13 的六个 + t22/t29 的四个）在宿主真实注册表里各调一次以上（`scripts/verify-tools.mjs`）→
   **10 个 schema 可见、13 次调用、0 次意外失败**（§7.7）。数量断言按 `TOOL_NAMES` 而不是写死的数字
@@ -1543,7 +1527,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
   放里面会让项数虚增（t2 时"58 项"会虚增成 61，实测过），数字就不干净了；
 - `scripts/verify-tools.mjs` **不进 `node --test`**：它需要宿主 app bundle 里的 `@deepseek-ai/*`，
   在只有 Node 的机器上跑不起来。它是一次显式的验算，不是每个提交都要跑的门；
-- **`node --test plugins/study-notes/test/`（传目录）在 Node 26 上会报 `MODULE_NOT_FOUND`**：
+- **`node --test test/`（传目录）在 Node 26 上会报 `MODULE_NOT_FOUND`**：
   新版把位置参数当 glob/文件，不再当目录递归。旧写法别用。
 
 ## 9. 怎么装
@@ -1555,7 +1539,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
 # plugin_manager: action=install_bundle, target=<此目录的绝对路径>
 ```
 
-插件目录是 `plugins/study-notes/`，绝对路径落在工作区里，安装器会把整个目录链进 profile。
+在独立仓库根目录执行安装命令。若使用链接安装，请保留该目录。
 装完要重新确认的三件事：`list_plugins` 里出现 `study-notes` 行、页面右侧栏的 "+" 里出现"学习笔记"、
 点开后阅读页真的能显示。
 
@@ -1601,7 +1585,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
     现在是 `[?]`。技术上可以解析内嵌 TrueType 的 `cmap` 反查字形号→Unicode，没做。
 15. **没做 OCR、没做公式识别、没做版面重排**（§6.10 的 1/2/5/6）——这三件都会花钱或很大，
     不该顺手做。
-16. **CMYK 图的"看得见"只在 macOS + Chrome 156 上量过**（`evidence-t14/`：74/74 可显示、
+16. **CMYK 图的"看得见"只在 macOS + Chrome 156 上量过**（74/74 可显示、
     meanLum 中位数 187.2）。Safari / Firefox / Windows 的 JPEG 与 canvas 行为没有实测；
     同一份 PNG 是标准 8 位 RGB，理论上到处一样，但"理论上"不算证据。
 17. **4 分量但非 Adobe 约定**（无 APP14 的普通 CMYK JPEG）只做了合成夹具的单元测试
@@ -1611,12 +1595,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
     并把选区 POST 到 `/study-notes/selection`——**这三条契约已经就绪并有测试**（§7.4），
     但页面接线是 t4 的活，t3 没碰 `web/reader.html` 与 `client.js`。
 19. ~~**工具没在"真对话"里被模型调用过**~~ —— **已部分消掉**：真会话里模型自己调用过
-    `study_source_open` / `study_note_create` / `study_note_open`（工具调用流水在
-    `evidence-t5/session-tool-calls.json`，三条 `isError: false`；t15 的 `evidence-t15/README.md`
-    也记了它那次的 `study_source_open`（会话 seq 19）与 `study_note_create`（seq 34），note 真落盘）。
-    **仍挂的是 `study_pipeline_run` 与 `study_quiz_start`**：这两个还没有真会话调用记录，
-    目前只有 t3 在宿主真实注册表里的自测入参。
-    （更正：t21 引的 `evidence-t15/session-tool-calls.json` 不存在，那份流水在 `evidence-t5/`。）
+    `study_source_open` / `study_note_create` / `study_note_open`，三条调用均成功，笔记已落盘。
 20. **`study_note_open` / `study_source_open` 只返回地址，没有真的把侧边窗切过去**：
     切标签页要客户端半边配合（t1 已知 `sidebar_open` 拒开应用自身 origin，§10 第 8 条）。
     现在模型能拿到 URL，用户能点开，但"一句话就跳过去"还差客户端那一步。
@@ -1642,7 +1621,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
 6. ~~note 落库、选区 POST、芯片显示编号~~ —— **t4 已关**（§12.3/§12.4）；
 7. ~~**还差的一步**：在真会话里让模型自己调一次 `study_note_create`~~ —— **t15 已关**：
    隔离 profile 的真会话里模型自己调了 `study_source_open`（seq 19）与 `study_note_create`（seq 34），
-   note 真落盘、重开能看（`evidence-t15/README.md` §2/§4/§5）；草稿那半边由 t16 关掉（§12.9）。
+   note 真落盘、重开能看；草稿那半边由 t16 关掉（§12.9）。
    只剩 §10 第 19 条里的 `study_pipeline_run` / `study_quiz_start` 还没有真会话调用记录；
 8. 之后才是下一里程碑：模型侧的出题与讲解 skill、`createTab` 按 URL 生成（一本书一个标签页）、
    扫描版 OCR。
@@ -1652,7 +1631,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
 **结论**：把插件装进一个**隔离 profile**（`~/.dsh/profiles/sn-iso`：`@deepseek-ai/dsh-base` +
 `@deepseek-ai/dsh-web-app` + `dsh-better-sidebar` + 本插件，`dataDir` 指向 `/tmp/sn-iso-data`），
 用**宿主自己的运行时**（`app.asar` 里的 `@deepseek-ai/dsh/lib/bin.js`，0.2.1-rc.5）启动，
-再用无头 Chrome 真点了一遍：**15 步 0 失败**，截图在 `evidence/`，逐步读数在 `evidence/evidence.json`。
+隔离环境下用无头 Chrome 实测 15 步，全部通过。下表保留当时的读数。
 `~/.dsh/profiles/desktop` 全程没有被安装、没有被修改。
 
 ### 12.1 座位：t1 的判断在实机上全部成立
@@ -1688,7 +1667,7 @@ routes 7 / search 10 / segments 9 / selections 11 / tools 12 / ui-contract 18 / 
 | 同上，阅读页是否被打断 | **没有**：`scrollTop 7950 → 7950`，iframe URL 不变（早期版本会在接受选区时重载 iframe，已修） |
 | Alt + 拖矩形 | 框可见且 `pinned=true`，框内 `1 段 + 1 张图`；**框留在原地**直到 Esc／点别处／送出 |
 | 拖框送出 | 框与浮条消失（"送出即结束"），芯片 `选中：数学八年级下册 · P.12 · 1 段 + 1 张图 ×`；宿主选区里带图 `358e89f492aa3378/fig-012.jpg` |
-| Esc 取消 | 框在（`display:block`、`pinned=true`）→ 按 Esc → `display:none`、浮条关、芯片空、宿主 `/study-notes/selection` 变 `null`（`evidence/15-esc-dismisses-frame.png`；这条是 `05` 之后补测的一次，独立于 15 步跑批） |
+| Esc 取消 | 框在（`display:block`、`pinned=true`）→ 按 Esc → `display:none`、浮条关、芯片空、宿主 `/study-notes/selection` 变 `null`（这条是 `05` 之后补测的一次，独立于 15 步跑批） |
 | 图谱选 2 张 | 芯片 `选中：2 张笔记 ×`；宿主 `/study-notes/graph-selection` 里 count=2 |
 | 两路互不影响 | 阅读器选区仍在（`/study-notes/selection` 的 page=12），图谱选区在另一条 store；`DELETE` 任一不会清掉另一条 |
 | 切面板 | 切到图谱/笔记 → 图谱芯片在、阅读器芯片收起；切回阅读器 → 阅读器芯片原样回来（数据保留） |
@@ -1739,7 +1718,7 @@ ln -s "$PWD/plugins/study-notes" ~/.dsh/profiles/sn-iso/node_modules/study-notes
 ln -s ~/.dsh/profiles/desktop/node_modules/dsh-better-sidebar ~/.dsh/profiles/sn-iso/node_modules/dsh-better-sidebar
 
 # ② 播一本真教材（126 页 / 74 张图 / 3 张 note，其中 1 张带一轮题）
-node plugins/study-notes/scripts/seed-demo.mjs --data /tmp/sn-iso-data
+node scripts/seed-demo.mjs --data /tmp/sn-iso-data
 
 # ③ 用宿主自己的运行时启动（⚠️ 系统 PATH 里的 dsh 是 0.2.0-rc.2，装不了 better-sidebar）
 ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
@@ -1748,7 +1727,7 @@ ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSe
 # 日志里那行 `dsh web: http://127.0.0.1:5963/?token=…` 就是要打开的地址
 
 # ④ 跑批：每步一个断言 + 一张截图，读数写进 evidence/evidence.json
-node plugins/study-notes/scripts/evidence.mjs \
+node scripts/evidence.mjs \
   --url "http://127.0.0.1:5963/?token=…" --material <materialId> --page 12
 
 # ⑤ 拆：profile、数据目录、Chrome 临时 profile 全部删掉
@@ -1756,9 +1735,9 @@ rm -rf ~/.dsh/profiles/sn-iso /tmp/sn-iso-data
 pkill -f sn-cdp-profile
 ```
 
-本轮产物（提交在 `plugins/study-notes/evidence/`）：`01`–`14` 共 14 张截图 +
-`evidence.json`（15 步、0 失败），外加 `15-esc-dismisses-frame.png`（Esc 分支的单独一测）。
-截图对应的断言写在 `scripts/evidence.mjs` 里，不是看图说话。
+本地运行 `scripts/evidence.mjs` 会生成截图和检查记录。
+这些运行产物不随仓库发布。
+
 
 ### 12.7 真没做的事（别当已知）
 
@@ -1781,7 +1760,7 @@ pkill -f sn-cdp-profile
 
 ### 12.8 测试读数（2026-11-08）
 
-- `cd plugins/study-notes && node --test "test/**/*.test.js"` → **144 项全过，0 失败 0 跳过**；
+- `node --test "test/**/*.test.js"` → **144 项全过，0 失败 0 跳过**；
 - t2/t3 的 109 项**一项没删**；对既有断言的改动只有两处，都是契约长大：
   `test/host.test.js` 的期望路由表 +5 条（graph-selection / quiz / template / graph），
   `test/panel.test.js` 与 note 的 `revision` 投影多了 `changed` 字段（面板要显示"改了什么"）；
@@ -1810,8 +1789,8 @@ t4 那版的 `onMessage` 挂在 `window` 上、不看来消息的是哪个 ifram
 3. `store.registerFrame` 从「单个 poster」改成 **按标签页 id 存的 `Map`**，`postToFrame` 广播——
    `clear`（芯片 ×）本来就该通知所有开着的阅读窗，每帧自己判断有没有选区可清。
 
-**实机证据**（`scripts/evidence-two-frames.mjs`，4 步 0 失败；隔离 profile，分栏两个阅读窗，
-同一个空会话；`evidence/30-two-reader-frames.png` 可看到两个 P.12 窗与输入框里的两段引用）：
+**隔离实测**（4 步通过）
+同一空会话中并排打开两个阅读窗，确认输入框里有两段引用。
 
 | 读数 | 值 |
 |---|---|
@@ -1851,15 +1830,15 @@ t5 端到端实测 F2：在有会话 id 的会话里点「就问这段」，阅�
    现在带上，模型拿到的是「选区编号 s-…（建 note 时传这个编号，不要复述正文）」。
    图谱 / 笔记面板的「写进输入框」也走同一个 `writeDraft`，失败时不再说"已写进"。
 
-**实测证据**（`scripts/evidence-draft.mjs`，4 步 0 失败；隔离 profile，真教材；用的是页面里
+**实测**（4 步 0 失败；隔离 profile，真教材；用的是页面里
 新建的**空会话**——只建会话、不发消息，不产生模型调用）：
 
 | 步骤 | 读数 |
 |---|---|
-| 真会话 | `sessionId = session-4781088c-…`，composer 存在 |
+| 真会话 | 已确认输入框存在 |
 | 阅读页 | `/study-notes/reader?material=…&page=12&session=…`，`P.12 / 126` |
-| 点「就问这段」 | 状态栏 `已送进输入框 · 选区编号 s-24c92380717c · 1 段`；**输入框 innerText 里确有这段正文**，且 `/选区编号：(s-[0-9a-f]+)/` 的**同一个 id**（`statusShowsSameId: true`）；`evidence/28-draft-write-verified.png` |
-| 写入失败 | 先把标签页的回执拦掉（模拟宿主无法写草稿），状态栏停在「正在写进输入框…」，再投递 `ok:false` → 变成「没能写进输入框（测试用：宿主拒绝写入）；请点「只复制」再粘贴」，`claimsSuccess: false`；`evidence/29-draft-failure-is-truthful.png` |
+| 点「就问这段」 | 输入框内有选段正文，状态栏与输入框显示同一个选区编号 |
+| 写入失败 | 先把标签页的回执拦掉（模拟宿主无法写草稿），状态栏停在「正在写进输入框…」，再投递 `ok:false` → 变成「没能写进输入框（测试用：宿主拒绝写入）；请点「只复制」再粘贴」，`claimsSuccess: false` |
 
 **仍然成立的老限制**：点"发送"时芯片不会自动消失（宿主没把发送动作开给插件，§10 第 9 条）——
 但这条与"选区有没有送进输入框"是两件事，前者没做，后者现在是真的。
@@ -1870,7 +1849,7 @@ t5 端到端实测 F2：在有会话 id 的会话里点「就问这段」，阅�
 
 草稿写入确认成功后清空选段。写入失败时保留选段，可重试。多段按选择顺序累积，超过 8 段时显示数量提示。
 
-2026-11-08 的体验反馈「整节/整页加入感觉怪怪的」保留为历史记录。需要多段内容时可以依次划选。
+需要多段内容时可以依次划选。
 
 ### 12.12 t53：删除与归档入口（`client.js` 的 NotesTab）
 
@@ -1921,7 +1900,7 @@ body/origin，再交给同一个 `filterRecords()`——**没有新增任何路�
 旁边三个来源按钮（`全部` / `只看我改的` / `只看模型加的`）、条数、`清空`。
 零结果时两行都说清：`0 条（当前筛选：tag:绝对不存在的标签zzz）—— 没有笔记符合，换个词或点「清空」回到全部`。
 
-**实测**（`scripts/evidence-search.mjs`，7 步 0 失败；隔离 profile、真教材、3 张播种 note）：
+**实测**（7 步 0 失败；隔离 profile、真教材、3 张播种 note）：
 
 | 步骤 | 读数 |
 |---|---|
@@ -1935,7 +1914,7 @@ body/origin，再交给同一个 `filterRecords()`——**没有新增任何路�
 | 来源筛选 | 只看模型加的 → 3；只看我改的 → 0（播种 note 都是模型稿）；全部 → 3 |
 | 笔记列表同一套 | 同一个 placeholder 出现，输入乱词 → 0 行，清空 → 3 行 |
 
-截图 `evidence/37-search-graph-empty.png` … `41-search-note-list.png`，读数 `evidence/evidence-search.json`。
+搜索结果与高亮回归测试见 `test/search.test.js` 和 `test/search-highlight.test.js`。
 单测 `test/search.test.js`（10 项，从 `#search` 块取源码跑）：四种匹配各一条、组合条件、空结果、来源筛选、
 不做联想；另在 ui-contract 之外独立存在，避免和图谱/列表 UI 混在一起。
 
@@ -2007,7 +1986,7 @@ last:   { turn, step, buckets } | null
 ```bash
 ELECTRON_RUN_AS_NODE=1 \
   "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
-  plugins/study-notes/scripts/verify-usage.mjs
+  scripts/verify-usage.mjs
 ```
 
 它挂的是**真的** `@deepseek-ai/dsh-session-projection` + `@deepseek-ai/dsh-token-meter` +
@@ -2039,7 +2018,7 @@ OK: spend and pressure both read from the Host; a re-settled step counts once, a
 
 ### 13.6 测试读数（2026-11-08）
 
-- `cd plugins/study-notes && node --test "test/**/*.test.js"` → **177 项全过，0 失败 0 跳过**
+- `node --test "test/**/*.test.js"` → **177 项全过，0 失败 0 跳过**
   （t4 结束时 144；t7 新增 **33** 项：`test/usage.test.js` 29（其中 8 条专测投影路径）、
   `test/ui-contract.test.js` +3（两条用量契约 + 内联脚本可编译）、
   `test/host.test.js` +1（用量路由是否真的接到 `ctx.get(...)` 三个口子）；
@@ -2066,7 +2045,7 @@ OK: spend and pressure both read from the Host; a re-settled step counts once, a
 （学科 / 周 / 标签三种维度）与内容关系（按连线来源分色）。布局坐标由 Host 算好再发给浏览器，
 **同一张图两次打开坐标完全一致**（实测 23 个节点，`equal: true`），没有力导向、没有随机顺序。
 芯片上的数字就是 `memberNodeIds.length`，点开后高亮的也是同一个数组（4 组逐组核对全等）。
-在隔离 profile 里真装上跑了 8 步、0 失败，截图在 `evidence/20`–`27`。
+在隔离 profile 里真装上跑了 8 步、0 失败。
 
 **学科配色（2026-11-16，`29e19f7`→`2f5b933`→`402f5b1`→`78146e7` 四步收敛）**：
 同一顶级 tag（`凝聚态`、`粒子物理`）共用一个色相，子分组只按层数微调（色相 +7°/层、亮度 ±5%）。
@@ -2102,7 +2081,7 @@ note 落到 **「未分章」** 桶里并在图上写明原因，不是悄悄不
 点击时客户端直接高亮 `group.memberNodeIds`——**同一个数组，没有第二套过滤逻辑**。
 `test/graph-views.test.js` 逐个视图、逐个组核对三件事：`count === memberNodeIds.length`、
 `focusNodes(group.id)` 与 `memberNodeIds` 全等、所有组合起来是节点集合的一个**划分**（不重不漏）。
-浏览器里另有一条：逐组点击后数「未被淡化的节点数」，4 组全等（`evidence/22`，读数见 §14.6）。
+浏览器里另有一条：逐组点击后数「未被淡化的节点数」，4 组全等（读数见 §14.6）。
 
 ### 14.3 确定性布局与并列比较
 
@@ -2145,24 +2124,19 @@ node scripts/sync-dev.mjs "$DSH_HOME/profiles/sn-dev" --host
 ### 14.5 与阅读器的分界（两套选区）
 
 图谱写自己的 store 与路由（`src/graph-selection.js` → `/study-notes/graph-selection`），
-阅读器那套是 `src/selections.js` → `/study-notes/selection`。浏览器实测（`evidence/27`）：
+阅读器那套是 `src/selections.js` → `/study-notes/selection`。浏览器实测：
 先划选一段（芯片 `选中：数学八年级下册 · P.12 · 1 段`），再到图谱勾一张 note
 （芯片 `选中：1 张笔记`）；**点图谱芯片的 ×** → 图谱选区清空，而宿主 `/study-notes/selection`
 仍是 P.12；切回阅读器标签页，阅读器芯片原样回来。两套数据互不覆盖、清除互不影响。
 
-### 14.6 怎么复现这轮图谱证据
+### 14.6 图谱验证
 
 ```bash
-# ① 隔离 profile（同 §12.6；dataDir 指向 /tmp/sn-iso-data）
-# ② 播一本真教材，并把 note 撒到多章多节，留两节空的
-node plugins/study-notes/scripts/seed-demo.mjs --data /tmp/sn-iso-data --pages 10,22,30,50,60,80,100,110
-#    实测产出的章节图读数：4 章 · 10 节 · 8 节有 note · 2 节空（26.3 课题学习 / 27.3 一元二次方程与实际问题）
-# ③ 用宿主自己的运行时启动（§12.6 第 ③ 步）
-# ④ 跑图谱证据：8 步、每步一个断言 + 一张截图
-node plugins/study-notes/scripts/evidence-graph.mjs   --url "http://127.0.0.1:5963/?token=…" --material 358e89f492aa3378
+# 在公开仓库根目录验证图谱视图、范围和分组
+node --test test/graph-views.test.js test/graph-scope.test.js test/graph-grouping.test.js
 ```
 
-本轮读数（`evidence/evidence-graph.json`，8 步 0 失败）：
+历史隔离环境的浏览器实测（8 步通过）
 
 | 步骤 | 读数 |
 |---|---|
@@ -2190,11 +2164,11 @@ node plugins/study-notes/scripts/evidence-graph.mjs   --url "http://127.0.0.1:59
 
 ### 14.8 测试读数（2026-11-08）
 
-- `cd plugins/study-notes && node --test "test/**/*.test.js"` → **194 项全过**（时点读数）：
+- `node --test "test/**/*.test.js"` → **194 项全过**（时点读数）：
   t8 新增 12 项（`graph-views.test.js` 11 + `ui-contract.test.js` 1），t7 结束时 177，加上同期
   t10 的 5 项（`jpeg-decode.test.js` 4 + `ingest-real.test.js` 1）正好 194；既有断言只有
   `graphPayload` 的返回**新增字段**，旧字段与旧断言一条没改；
-- 新增/改动对既有断言的唯一影响：`graphPayload(db)` 多返回 `defaultView` 与 `views`，
+- 新增/改动对既有断言的唯一影响：`graphPayload(db)` 多返回 `views`，当前默认分组见 `src/graph-route.js` 的 `defaultGroupBy`，
   旧的 `nodes/edges` 原样保留（t4 的断言一条没改）；
 - 真教材那条大纲测试会打印 `real outline: 4 chapters, 10 sections, toc pages 5,6`，
   机器上没有 `ChinaTextbook/` 时 skip 并写明原因。
@@ -2282,7 +2256,7 @@ node plugins/study-notes/scripts/evidence-graph.mjs   --url "http://127.0.0.1:59
 
 ### 15.6 读数（2026-11-08 11:49 GMT）
 
-- `cd plugins/study-notes && node --test`（**裸跑，不带 glob**）→ **217 项全过，0 失败 0 跳过**，
+- `node --test`（**裸跑，不带 glob**）→ **217 项全过，0 失败 0 跳过**，
   exit 0（11:49:20Z 起、11:49:28Z 止）；
 - `node --test "test/**/*.test.js"`（带 glob）→ 同样 **217 项全过**；
 - 102 个 `.js`/`.mjs` 逐个 `node --check` → 0 失败；
@@ -2326,7 +2300,7 @@ node plugins/study-notes/scripts/evidence-graph.mjs   --url "http://127.0.0.1:59
 - `test/figure-wording-guard.test.js`（5 项）：`src/tools/**` 与 `scripts/**` 里旧措辞**一处都不许有**；其余路径（`src/` 其他、`README.md`、`test/**`）只允许「同一行是回归口吻」；`PENDING` 名单（目前只有 `src/figures.js`）一旦文件不再命中就要求删条目，否则测试失败；渲染出的告警必须逐字等于常量；检测器自身正反例各三条。
 - **反向验证**：临时在 `scripts/` 放一个含旧措辞的文件 → 守卫测试变红（`stale figure-numbering phrasing is not allowed in src/tools or scripts`）；删掉后 5 项全过。
 
-**守卫覆盖范围**：`src/**`、`scripts/**`、`test/**`、`README.md`、`package.json`；**不覆盖** `web/`、`client.js`、`evidence/`、插件目录之外的文件（`docs/` 等）。
+**守卫覆盖范围**：`src/**`、`scripts/**`、`test/**`、`README.md`、`package.json`；**不覆盖** `web/`、`client.js`、截图、插件目录之外的文件。
 
 
 ## 正文表格中的公式与行内竖线（2026-11-13）
@@ -2337,6 +2311,6 @@ node plugins/study-notes/scripts/evidence-graph.mjs   --url "http://127.0.0.1:59
 
 同时修复自定义 math/wiki 规则在 silent 预检成功时未推进位置而抛出解析异常的问题；数学闭合符按前导反斜杠的奇偶判定，合法换行命令不会吞掉闭合符。普通链接里不生成嵌套的 wiki 锚点。
 
-`test/render.test.js` 新增7条回归，原有断言未放宽：两列狄拉克/绝对值（每格KaTeX且无裸美元）、数学表头/对齐/引用、代码/转义、错误回退/重复渲染、wiki/图片/代码竖线、普通链接及图片/链接内公式、闭合符奇偶与链接边界。全套 `node --test` 658/658，TDZ/scope/耦合通过（86模块229边，无新增依赖）。隔离浏览器实际HTML对照：每行两格、各有KaTeX、无裸美元、Console无警告/错误；完整HTML与截图见插件 evidence-table-math 目录。
+`test/render.test.js` 新增7条回归，原有断言未放宽：两列狄拉克/绝对值（每格KaTeX且无裸美元）、数学表头/对齐/引用、代码/转义、错误回退/重复渲染、wiki/图片/代码竖线、普通链接及图片/链接内公式、闭合符奇偶与链接边界。全套 `node --test` 658/658，TDZ/scope/耦合通过（86模块229边，无新增依赖）。隔离浏览器实际HTML对照：每行两格、各有KaTeX、无裸美元、Console无警告/错误。
 
 图片路径未改：`![[图.png]]` 仍生成 wiki-image，页面按来源资料解析为 `/study-notes/assets/<materialId>/<file>`。本次仅修改仓库插件，未同步安装副本、未重启DSH、未重打安装包。

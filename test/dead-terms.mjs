@@ -238,112 +238,6 @@ export const ALLOWED = [
     term: 'defaultView',
     why: '同名的**局部变量**（`const defaultView = await call(...)`）：它调的是「默认 scope」，不是被删的服务端字段。',
   },
-  {
-    file: 'scripts/evidence-multi-segment.mjs',
-    term: '整页加入',
-    why: '证据脚本：它录的正是 t25 当时那两个按钮，属历史证据，不是现役代码路径。',
-  },
-  {
-    file: 'scripts/evidence-multi-segment.mjs',
-    term: '整节加入',
-    why: '同上（同一份 t25 证据脚本里录的另一个按钮）。',
-  },
-  {
-    file: 'scripts/evidence-archive.mjs',
-    term: '整页加入',
-    why: '证据脚本的注释：说明 t53 之后阅读页**没有**这两个按钮。',
-  },
-  {
-    file: 'docs/学习笔记插件-决策记录-20261108.md',
-    term: '整节加入',
-    why: '决策记录是历史账本：它必须留着当时「四种入口」的原话，删掉就说不清为什么后来砍了。',
-  },
-  {
-    file: 'docs/学习笔记插件-决策记录-20261108.md',
-    term: '整页加入',
-    why: '决策记录第 9 行原文保留「整节 / 整页加入」这条历史决定，属账本，不改写。',
-  },
-  {
-    file: 'docs/学习笔记插件-功能总表-20261108.md',
-    term: '整节加入',
-    why: '功能总表的「入坟」段：记「删了什么 / 为什么 / 替代」，是用户的入坟要求本身。',
-  },
-  {
-    file: 'docs/学习笔记插件-功能总表-20261108.md',
-    term: '整页加入',
-    why: '功能总表的「入坟」段要求写清「删了什么 / 为什么 / 替代」，所以旧名字必须出现。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: '整节加入',
-    why: '巡查记录：写的是「当时查过、确认已删」，属历史。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: '整页加入',
-    why: '巡查记录里的历史取证段落（当时 grep 过阅读页的两个按钮），属历史。',
-  },
-  {
-    file: 'docs/学习笔记插件-对抗检查清单-20261108.md',
-    term: '整节加入',
-    why: '反例清单：「整节加入」曾被当成「文档说有、代码没有」的典型例子，必须留名。',
-  },
-  {
-    file: 'docs/学习笔记插件-设计稿-20261108.md',
-    term: '整页加入',
-    why: '设计稿的历史段落：原文里的入口描述保留，正文别处已注明 t53 删除。',
-  },
-  {
-    file: 'docs/学习笔记插件-统一口径-20261108.md',
-    term: '整页加入',
-    why: '口径文档的历史条目：记录统一口径当时怎么写，后记里标了删除。',
-  },
-  {
-    file: 'docs/学习笔记插件-决策记录-20261108.md',
-    term: 'MAX_SEGMENTS',
-    why: '决策记录第 8 行与第 107 行是「撤掉上限」这条决定的原文与更正，删掉就说不清为什么要删。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: 'MAX_SEGMENTS',
-    why: '巡查记录里留下的是当时的取证命令（`grep … MAX_SEGMENTS …` 结果为 0），属历史证据。',
-  },
-  {
-    file: 'README.md',
-    term: '整页加入',
-    why: 'README 引用的那句用户原话（「整节/整页加入感觉怪怪的」）是删除的依据，属历史引用。',
-  },
-  {
-    file: 'docs/学习笔记插件-功能总表-20261108.md',
-    term: '可能过期',
-    why: '功能总表的历史行：记的是「当时没给这个判定写用例」这个缺口，属历史事实；t72 已把这套判定整体删掉。',
-  },
-  {
-    file: 'docs/学习笔记插件-设计稿-20261108.md',
-    term: '可能过期',
-    why: '设计稿原文（§6）：「改了 note，之前基于它的题标…不删旧题」。这是被 t72 推翻的历史设计，删了原文就说不清为什么改。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: 'DEFAULT_DAILY_CAP',
-    why: '巡查记录里留下的是当时的取证命令与读数（"schedule.js 定义了每日上限"），属历史证据；t74 已把这三个常量删掉。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: 'THROTTLE_FACTOR',
-    why: '同上：巡查记录里的历史取证（当时 `schedule.js` 里有这个系数），t74 已删。',
-  },
-  {
-    file: 'docs/学习笔记插件-文档巡查-20261108.md',
-    term: 'LAPSE_THRESHOLD',
-    why: '同上：巡查记录里保留的是当时那条 grep 取证，属历史证据；t74 已把这个连错阈值删掉。',
-  },
-  {
-    file: 'README.md',
-    term: 'defaultView',
-    why: '**这是 t75 扫描发现的一处文档过期**：README 仍写着 `graphPayload(db)` 会多返回 `defaultView`，实际已不返回。'
-      + '本任务写域是 test/，不能改 README——先在这里留档，等文档单修掉再删这条白名单。',
-  },
 ]
 
 /** 扫描哪些文件：生产代码、文档、测试。**不看** evidence 二进制与大目录。 */
@@ -354,7 +248,7 @@ export const SCAN_ROOTS = [
   { dir: 'scripts', extensions: ['.mjs', '.js', '.json'] },
   { dir: 'test', extensions: ['.js', '.mjs', '.json'] },
   { dir: '.', files: ['index.js', 'client.js', 'README.md', 'COUPLING.md', 'package.json', 'cordis.patch.yml'] },
-  { dir: '../../docs', extensions: ['.md'], prefix: 'docs/' },
+  { dir: 'docs', extensions: ['.md'] },
 ]
 
 /** 这份守卫自己的数据文件必须豁免（它逐字列着每个死词）。 */

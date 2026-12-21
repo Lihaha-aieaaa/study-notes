@@ -49,10 +49,13 @@ test('the whitelist is doing work, not hiding problems', () => {
   }
 })
 
-test('coverage is what the task says: README + docs/学习笔记插件-*.md', () => {
+test('the standalone README and all shipped skill documents are covered', () => {
   const scanned = REAL.scanned
-  assert.ok(scanned.some((file) => file.endsWith('plugins/study-notes/README.md')), '没有扫 README.md')
-  assert.ok(scanned.filter((file) => file.includes('docs/学习笔记插件-')).length >= 5, '没有扫 docs/ 下的文档')
+  assert.ok(scanned.includes('README.md'))
+  const skills = fs.readdirSync(path.join(import.meta.dirname, '..', 'skills'))
+    .filter((name) => name.endsWith('.md')).map((name) => 'skills/' + name).sort()
+  assert.ok(skills.includes('skills/quiz.v4.md'))
+  assert.deepEqual(scanned.filter((file) => file.startsWith('skills/')), skills)
   for (const file of scanned) {
     assert.ok(!file.includes('node_modules'), '不该扫 node_modules')
     assert.ok(!/\.(png|jpg|jpeg|webp)$/.test(file), '不该把截图当文档扫')
@@ -99,13 +102,10 @@ test('each whitelist class excuses exactly what it says, with a reason', () => {
   const text = [
     '`scripts/*-record.json` glob 举例',
     '`src/client/conversation-draft.ts:172` 属于宿主仓库',
-    '截图 `evidence/20`、`evidence/22`',
-    '占位符 `evidence/<sessionId>.json` 与 `assets/$MATERIAL_ID/fig-001.jpg`',
-    '`web/course-graph-page.js` 是设计稿里的目标文件，尚未实现',
   ].join('\n')
   const result = check({ texts: [{ file: 'README.md', text }] })
   assert.deepEqual(result.violations, [])
-  assert.deepEqual(Object.keys(result.whitelisted).sort(), ['glob', 'host-repo', 'placeholder', 'planned', 'screenshot-number'])
+  assert.deepEqual(Object.keys(result.whitelisted).sort(), ['glob', 'host-repo'])
   assert.deepEqual(result.whitelistIssues, [], '这些条目当前都在干活')
 })
 
@@ -119,7 +119,7 @@ test('a dead whitelist entry is itself an error', () => {
   const deadGlob = check({
     texts: [{
       file: 'README.md',
-      text: '`scripts/*-record.json` 与 `evidence/20` 与 `src/db.js`',
+      text: '`scripts/*-record.json` 与 `src/db.js`',
     }],
   })
   assert.ok(
@@ -128,7 +128,7 @@ test('a dead whitelist entry is itself an error', () => {
   )
 
   const brokenGlob = check({
-    texts: [{ file: 'README.md', text: '`scripts/*-no-such-record.json` 与 `evidence/20` 与 `src/db.js`' }],
+    texts: [{ file: 'README.md', text: '`scripts/*-no-such-record.json` 与 `src/db.js`' }],
   })
   assert.ok(
     brokenGlob.whitelistIssues.some((issue) => issue.pattern.includes('*-no-such-record')),
@@ -136,23 +136,42 @@ test('a dead whitelist entry is itself an error', () => {
   )
 })
 
-test('a planned-file exemption dies the day the file appears', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'study-notes-docpaths-'))
-  try {
-    fs.mkdirSync(path.join(dir, 'web'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'web', 'course-graph-page.js'), '// now it exists\n')
-    const result = check({
-      pluginRoot: dir,
-      repoRoot: dir,
-      texts: [{ file: 'README.md', text: '`web/course-graph-page.js`' }],
-    })
-    assert.equal(result.violations.length, 0, '文件已存在，引用本身没问题')
-    const planned = result.whitelistIssues.filter((issue) => issue.kind === 'planned')
-    assert.equal(planned.length, 1)
-    assert.match(planned[0].problem, /现在真实存在了/)
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
+test('an unrelated parent checkout cannot supply missing plugin files or docs', (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'study-notes-docpaths-'))
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }))
+  const pluginRoot = path.join(parent, 'plugins', 'demo')
+  for (const root of [parent, pluginRoot]) fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(parent, 'docs', '学习笔记插件-external.md'), '`src/unrelated.js`')
+  fs.writeFileSync(path.join(pluginRoot, 'README.md'), '`docs/学习笔记插件-external.md`')
+  fs.writeFileSync(path.join(pluginRoot, 'docs', 'guide.md'), '`README.md`')
+  const result = check({ pluginRoot })
+  assert.deepEqual(result.scanned, ['README.md', 'docs/guide.md'])
+  assert.deepEqual(result.violations.map((item) => item.reference), ['docs/学习笔记插件-external.md'])
+  assert.equal(globMatches('docs/学习笔记插件-*.md', { pluginRoot }), 0)
+})
+
+test('retired screenshot, planned-file and placeholder exemptions no longer mask missing files', () => {
+  const refs = ['evidence/20', 'web/course-graph-page.js', 'evidence/<sessionId>.json', 'src/client/missing.ts']
+  const text = refs.map((ref) => '`' + ref + '`').join(' ')
+  assert.deepEqual(check({ texts: [{ file: 'README.md', text }] }).violations.map((v) => v.reference), refs)
+})
+
+test('nested tree entries and runnable commands report missing files at the right line', () => {
+  const text = [
+    '├── src/ingest/',
+    '│   └── pdf/',
+    '│       ├── lexer.js',
+    '│       └── missing.js',
+    '└── scripts/',
+    '    └── missing.mjs',
+    'node --test test/db.test.js test/missing.test.js',
+    'node scripts/missing.mjs --check',
+  ].join('\n')
+  const result = check({ texts: [{ file: 'README.md', text }] })
+  assert.deepEqual(result.violations.map((v) => [v.line, v.reference]), [
+    [4, 'src/ingest/pdf/missing.js'], [6, 'scripts/missing.mjs'],
+    [7, 'test/missing.test.js'], [8, 'scripts/missing.mjs'],
+  ])
 })
 
 test('extraction rules: what counts as a path and what does not', () => {
@@ -166,10 +185,10 @@ test('extraction rules: what counts as a path and what does not', () => {
   const references = extractReferences(text, 'README.md').map((entry) => entry.reference)
   assert.deepEqual(references.sort(), ['README.md', 'package.json', 'src/db.js'].sort())
 
-  // Documents list is README + docs/学习笔记插件-*.md, nothing else.
   const files = documents().map((file) => path.relative(path.resolve(import.meta.dirname, '..'), file))
   assert.ok(files.includes('README.md'))
-  assert.ok(files.some((file) => file.includes('/docs/学习笔记插件-')), `docs 未纳入：${files.join(', ')}`)
+  assert.ok(files.includes(path.join('skills', 'README.md')))
+  assert.ok(files.every((file) => !file.startsWith('..')))
   assert.ok(!files.some((file) => file.includes('COUPLING.md')), 'COUPLING.md 由耦合守卫负责，这里不重复扫')
 })
 
