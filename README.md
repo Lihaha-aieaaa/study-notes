@@ -2,13 +2,16 @@
 
 ## 安装到 DeepSeek Harness
 
+**侧栏入口需要 Better Sidebar**。先在插件页确认 `dsh-better-sidebar` 已安装并启用。全新环境实测组合为 DSH 0.2.2-rc.5、Better Sidebar 0.33.0 和学习笔记 0.5.0。已有可用的侧栏无需重装。
+
 ### 直接让 DSH 安装
 
 把下面整段复制到能管理插件的 DSH 对话里。核对来源后，在 DSH 弹出安装请求时确认。
 
 ```text
 请帮我在当前 DeepSeek Harness 配置中安装并启用「学习笔记」study-notes v0.5.0。
-请先用 plugin_manager 的 list_bundles 检查。如果已安装，告诉我当前版本和启用状态，先不要卸载或覆盖。
+请先用 plugin_manager 的 list_bundles 检查 study-notes 和 dsh-better-sidebar。如果学习笔记已安装，告诉我当前版本和启用状态，先不要卸载或覆盖。
+若没有可用的 Better Sidebar，先帮我确认兼容性，再通过插件管理器安装并启用 dsh-better-sidebar（DSH 0.2.2-rc.5 已测试 0.33.0）。
 首次安装请用 install_bundle，enabled 设为 true，target 使用下面这条完整地址：
 https://github.com/Lihaha-aieaaa/study-notes/releases/download/v0.5.0/study-notes-0.5.0.tgz
 装完请用 list_bundles 和 list_plugins 核对安装及启用状态，告诉我从哪里打开。不要替我退出应用。
@@ -18,7 +21,7 @@ https://github.com/Lihaha-aieaaa/study-notes/releases/download/v0.5.0/study-note
 
 1. 下载 [study-notes-0.5.0.tgz](https://github.com/Lihaha-aieaaa/study-notes/releases/download/v0.5.0/study-notes-0.5.0.tgz)，保留原文件，无需解压。GitHub 自动生成的 Source code 是开发源码。
 2. 在 DSH 的「插件」页选择安装，粘贴上面的完整下载地址，或使用已下载的 `.tgz` 文件的绝对路径。也可以把路径交给 DSH，让它用 `plugin_manager` 安装并启用。若当前对话没有插件管理权限，请使用插件页。
-3. 在插件列表确认「学习笔记」已启用，再从右侧栏的「＋」打开它。若入口尚未出现，保存工作后重开 DSH。
+3. 在插件列表确认「学习笔记」已启用，打开右侧栏，在起始页或「＋」菜单选「读资料」「笔记」或「图谱」。若入口尚未出现，保存工作后重开 DSH。
 
 **第一次使用**　导入一份 PDF 或 PPTX，选中一段文字，送到输入框后接着提问。需要按课程讲解或出题时，打开当前会话的学习模式，选好学科组，再说「先讲这一页，再出一道题让我在纸上做」。Codex 审题按需启用。
 
