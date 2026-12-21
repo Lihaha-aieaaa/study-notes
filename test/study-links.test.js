@@ -33,6 +33,22 @@ function setup(t) {
   return { db, tool, unchanged: () => assert.equal(changes(), start) }
 }
 
+test('formula guidance follows the active teaching skill and keeps recall out of the question', async t => {
+  const { tool, unchanged } = setup(t)
+  const skill = tool('study_skill_text')
+  const read = async (part, sessionId = 'on') => skill.output.render({}, await skill.execute({ sessionId, part }))[0].text
+  for (const part of ['explain', 'sprint', 'quiz']) {
+    const prompt = await read(part)
+    assert.match(prompt, /随卷公式表/)
+    assert.match(prompt, /未核实.*待核实/)
+    assert.match(prompt, /现场推出/)
+  }
+  assert.match(await read('quiz'), /泄露解法.*答后/)
+  for (const part of ['graph','split','subject']) assert.doesNotMatch(await read(part), /仅该问给/)
+  assert.doesNotMatch(await read('quiz', 'off'), /仅该问给/)
+  unchanged()
+})
+
 test('skill lookup is scoped to enabled sessions, one hop plus requested concepts, and read only', async t => {
   const { tool, unchanged } = setup(t)
   const skill = tool('study_skill_text')
@@ -220,4 +236,26 @@ test('skill results survive the host JSON round trip for concept hits, anchors a
   const byConcept = await skill.execute({ sessionId: 'on', part: 'quiz', concepts: ['谱端点'] })
   assert.equal(byConcept.links.notes[0].noteId, 'u')
   assert.deepEqual(JSON.parse(JSON.stringify(byConcept)), byConcept)
+})
+
+test('step help uses only the current teaching agent’s optional multi-select tool', async t => {
+  const { tool, unchanged } = setup(t)
+  const skill = tool('study_skill_text')
+  const read = async (part, names, sessionId = 'on') => {
+    const exec = { agent: { session: { header: { id: sessionId } } }, toolSet: { view: () => new Set(names) } }
+    const value = await skill.execute({ part }, exec)
+    return skill.output.render({}, value)[0].text
+  }
+  const ask = ['ask_user_question']
+  for (const part of ['explain', 'sprint', 'quiz']) {
+    const prompt = await read(part, ask)
+    assert.match(prompt, /ask_user_question/)
+    assert.match(prompt, /multi_select.*true/)
+    assert.doesNotMatch(prompt, /study_quiz_next/)
+    assert.doesNotMatch(await read(part, []), /ask_user_question/)
+  }
+  assert.doesNotMatch(await read('split', ask), /ask_user_question/)
+  assert.doesNotMatch(await read('quiz', ask, 'off'), /ask_user_question/)
+  assert.match(await read('quiz', [...ask, 'study_quiz_next']), /study_quiz_next/)
+  unchanged()
 })

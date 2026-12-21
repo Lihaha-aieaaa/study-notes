@@ -34,7 +34,11 @@
 
 学习笔记通过宿主的 `tools/execute` 把修改回执放入本次工具结果的 `additionalContexts`，由对话记录显示与回放。客户端在可选的 `conversation.chat.turnTail` 位置只展示修改回执（notice）；指引（instructions）和读取结果（snapshot）保留在执行过程的原生注入行。读取标识来自本次取篇实际拼装并返回的内容，同一回执通道按轮显示，无需再次读文件或查询当前学科。个人规则取已提交结果，文件编辑对照当前安装目录的篇目内容。此展示约定使用 DSH 公开接口，不依赖记忆插件。
 
-**连续复习的可选宿主接口**：`src/tools/index.js` 将已有只读队列查询传给 `src/tools/quiz-next.js`，不从工具层反向调用宿主，也不依赖其他笔记或记忆插件。后者通过 DSH 的工具注册条件、工具 guard、会话销毁事件及可选 `subagents` 服务管理单题。用 `startActivation` 的 `delivery: caller` 静默接收结果。仅本地出题和独立审题使用 `spawn`，选择 Codex 时才需要其提供方与工具。学科变化只通过模式存储的订阅通知取消，存储层不知道备题。插件不直接调用模型 API，不新建数据库表。移除该入口时一并移除订阅、条件提示、任务处置与专项测试。
+**连续复习与审题**。沿用 `src/tools/index.js` 到 `src/tools/quiz-next.js` 的只读队列注入，工具注册条件、guard、可选的 `subagents` 及会话和学习模式清理。每会话只保留下一题任务和当前解答。备题员只能经 `review` 提交题面、解答、可选步骤和意图。复核通过的具体内容绑定 `questionId`。取用时刷新 `practice`，不把 `latestAttempt` 自动转给审题方。外审仅接收拟题内容、去标识意图和必要的给式摘要，`independent` 使用受限同模型会话，`codex` 使用已启用的 Codex provider，`self` 不委派。修改后重新复核，失败不降级。范围、笔记修订、到期、考法和规则变化使原题失效，发布后再次备题不覆盖当前解答。无排期写入。
+
+**题面展示与步骤求助**。`study_quiz_next` 通过 DSH `output.presentationMeta` 仅投影本次公开的 `studyQuiz` 内容。客户端复用可选的 `uiConversation`、`conversation.chat.turnTail` 和本轮 `tool-call` 根结果，按 `callId` 渲染题面或答后解答。历史回放不查笔记库。选步骤使用现有 `writeDraft` 追加到同一会话，不发送。普通答疑仍按工具视图选用宿主 `ask_user_question` 或回编号。无新数据库字段、包依赖、跨插件调用或会话扫描。移除功能时同步移除工具挂载、子任务与订阅、提示、对话槽注册、展示文案和专项测试。
+
+**考法证据**。沿用两个出题入口到 `src/notes.js` 的依赖。考法以当前笔记的 `events` 内 `edit/model`、`exam-evidence:` 前缀保存，仅按该命名空间更正。与个人 `answer/model` 错步分开，不更新正文、排期、评分或图谱。主对话按笔记取摘要与错步，后台同取摘要，沿用已有快照校验，写题员看不到来源路径。只有显式查询详情返回出处。无新表、宿主接口或外部记忆插件依赖。
 
 ## 机器段（脚本生成）
 

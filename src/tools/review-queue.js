@@ -56,7 +56,7 @@ export function createReviewQueueTool(deps) {
   return defineTool({
     name: 'study_review_queue',
     description:
-      '只读复习队列。默认 FIRe，按实际解题联系选题。核实建议中的漏项能否用同一段推导考到。仅暂缓本人点选确认整张独立覆盖的到期关联笔记。'
+      '只读复习队列。默认 FIRe，在所选范围全部到期项中找能共用推理的组合。优先核对合考建议，不必逐张出题。核实建议中的漏项能否用同一段推导考到。仅暂缓本人点选确认整张独立覆盖的到期关联笔记。'
       + '说按原 FSRS 复习就传 mode=fsrs，直接返回原队列。本轮后续查询沿用。limit 在暂缓后生效，无每日上限。'
       + '只按当前到期时间入队；同一张笔记当天再次到期会再次出现，不需要额外参数。'
       + '按本轮要求和出题 skill 练习；需要材料时，用 study_quiz_start 读取要考的 note 及历史角度。'
@@ -67,7 +67,7 @@ export function createReviewQueueTool(deps) {
       type: 'object',
       properties: {
         mode: { type: 'string', enum: ['fire', 'fsrs'], description: '默认 fire。按原 FSRS 复习时本轮每次传 fsrs。单张排期及未来预演总按原 FSRS。' },
-        questionBudget: { type: 'integer', description: '本轮希望练几道题。按题量列出互不重复的备选组合。独立短问占一道，额满只替换，不追加。' },
+        questionBudget: { type: 'integer', description: '本轮题量上限，优先于 limit。只建议能共用步骤的直接关系，可少出或分开；独立短问也占一道。' },
         coverage: {
           type: 'array', description: '可选。答后列出相关笔记中各项独立能力，含没练到的。只在能指出学生独立完成的推理时给 evidence，允许一段多用。',
           items: {
@@ -80,7 +80,7 @@ export function createReviewQueueTool(deps) {
         },
         limit: {
           type: 'integer',
-          description: '这次最多列几张。不给就全部列出（默认不设上限，到期多少列多少）。',
+          description: '最多展示几张笔记。不传就全列。FIRe 的检索范围不受此限制；省略 questionBudget 时，用 limit 作为候选题量上限，两者都省略时建议一道。',
         },
         previewDays: {
           type: 'integer',
@@ -208,18 +208,30 @@ export function createReviewQueueTool(deps) {
         ...(focus.has(row.id) ? { focus: focus.get(row.id) } : {}),
       }))
 
-      // Keep the formal count separate. Only an explicit limit truncates the suggested queue.
-      const candidates = jointCandidates(deps.db, notes)
+      // A small list is a display choice. Only scope, due state and valid
+      // receipts constrain the pool, even if both endpoints are off screen.
+      const { edges, candidates } = jointCandidates(deps.db, notes, useFire ? dueIds : plan.notes)
       const questionBudget = Number.isInteger(args.questionBudget) && args.questionBudget > 0 ? args.questionBudget : undefined
-      const practice = useFire && planExercises(
-        notes.filter(n => n.reviews && byId.get(n.noteId).learning_step === -1 && !history.get(n.noteId)?.until),
-        candidates, questionBudget,
-      )
+      let fire
+      if (useFire) {
+        const eligible = scopedRows
+          .filter(row => row.reviews > 0 && row.learning_step === -1 && !history.get(row.id)?.until)
+          .map(row => ({ noteId: row.id, focus: focus.get(row.id) }))
+        const budget = questionBudget ?? limit ?? 1
+        const practice = planExercises(eligible, edges, budget)
+        // No extra bodies, grades or unrelated graph edges in the model context.
+        const targets = [practice.suggestion, ...(practice.more ?? [])]
+          .filter(Boolean).flatMap(pair => [pair.from, pair.to])
+        if (practice.extra) targets.push(practice.extra.noteId)
+        const references = targets.filter(id => !selectedIds.has(id))
+          .map(noteId => ({ noteId, title: byId.get(noteId).title }))
+        fire = { formalDueTotal: formal.length, deferred, eligibleCount: eligible.length, budget, references, ...practice }
+      }
       const result = {
         ok: true,
         readOnly: true,
         dueTotal: scopeMatched,
-        ...(useFire ? { fire: { formalDueTotal: formal.length, deferred, ...practice } } : {}),
+        ...(fire ? { fire } : {}),
         // 回显范围：不传就是「全部」；传了就写出圈到哪几个根、每个根各几张。
         scope: {
           value: scope,
@@ -260,7 +272,7 @@ export function createReviewQueueTool(deps) {
         notes,
         candidates,
         ...(questionBudget ? { questionBudget } : {}),
-        ...(Array.isArray(args.coverage) ? { coverage: auditPractice(notes, args.coverage) } : {}),
+        ...(Array.isArray(args.coverage) ? { coverage: auditPractice(fire ? notes.concat(fire.references) : notes, args.coverage) } : {}),
       }
 
       if (noteId !== null) {
@@ -553,20 +565,21 @@ function renderQueue(value) {
     `${value.scope?.text ?? '范围：全部'}（tag 前缀匹配）｜当前到期 ${value.dueCount} 张，这次列出 ${value.returnedCount} 张${value.truncated ? `（你给的 limit 挡住了剩下的）` : ''}，还有 ${value.remaining} 张没列（宿主时间 ${value.now}，参数版本 ${value.paramsVersion}）。`,
   ]
   if (value.fire) {
-    const { formalDueTotal, deferred, suggestion, more = [], extra } = value.fire
+    const { formalDueTotal, deferred, eligibleCount, budget, references, suggestion, more = [], extra } = value.fire
     lines.push(`FIRe · 原 FSRS 到期 ${formalDueTotal} 张，已确认暂缓 ${deferred.length} 张。说「按原 FSRS 复习」可看原队列。`)
+    lines.push(`全范围可参与合考 ${eligibleCount} 张，本轮最多 ${budget} 题。合考候选 ${suggestion ? 1 + more.length : 0} 组，可来自下方列表以外。只用确实共用推理的组合，缺少联系就单练，不凑数。`)
     for (const item of deferred) lines.push(`暂缓 · ${item.title} 到 ${item.until} [${item.noteId}]`)
     if (suggestion || extra) {
-      const title = new Map(value.notes.map(n => [n.noteId, n.title]))
+      const title = new Map(value.notes.concat(references).map(n => [n.noteId, n.title]))
       const describe = id => `${title.get(id)} [${id}]`
       if (suggestion) {
-        lines.push('候选按图谱方向列出。出题时先读两端，按本次审题选择和出题篇决定合考或分开，不重复委派。一道题也可以共用推导。答后用 study_quiz_start 的 fire 确认实际覆盖。')
+        lines.push('先核对以下候选，按图谱方向列出。先读两端，确认后一问确实用到前一步，按本次审题选择和出题篇决定合考或分开，不重复委派。一道题也可以共用推导。答后用 study_quiz_start 的 fire 确认实际覆盖。')
         for (const pair of [suggestion, ...more]) {
           lines.push(`${describe(pair.from)} → ${describe(pair.to)}（${pair.relation}）· 建议主考 ${pair.noteId}`)
           for (const gap of pair.gaps) lines.push(`  ${gap.noteId} 待练 · ${gap.remaining.join('、')}`)
         }
       }
-      if (extra) lines.push(`可选独立短问 · ${describe(extra.noteId)} · ${extra.remaining[0]}。单独计题，题量已满时可替换一题，不追加。讲过或跳过不计入。`)
+      if (extra) lines.push(`可选独立短问 · ${describe(extra.noteId)} · ${extra.remaining[0]}。单独计题，讲过或跳过不计入。`)
     }
   }
   if (Array.isArray(value.scope?.roots) && value.scope.roots.length > 1) {
@@ -579,7 +592,7 @@ function renderQueue(value) {
 
   if (value.carryOver?.carried > 0) lines.push(value.carryOver.note)
   lines.push('')
-  if (value.questionBudget) lines.push(`本轮希望练 ${value.questionBudget} 道。练不完的保留，不为凑数拼题。`)
+  if (value.questionBudget && !value.fire) lines.push(`本轮希望练 ${value.questionBudget} 道。练不完的保留，不为凑数拼题。`)
   const shown = (value.notes ?? []).slice(0, 10)
   for (const [index, note] of shown.entries()) {
     const when = note.dueText ?? (note.due === null ? '未排期（新）' : note.due)

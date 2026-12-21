@@ -1,6 +1,6 @@
 {
   "name": "study-notes",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "学习笔记：在侧边窗读资料（PDF/PPTX/EPUB 摄取）、框选提问、生成 note 与六个模型工具，FSRS 排复习。",

@@ -635,6 +635,76 @@ export function readPracticeGaps(db, noteId) {
   ).all(noteId, GAP_PREFIX + '*').map(({ id, result }) => ({ id, step: result.slice(GAP_PREFIX.length) }))
 }
 
+// Keep source locators off the routine prompt. One correction replaces just
+// that note / course / topic / source; marks and personal gaps never enter here.
+const EXAM_PREFIX = 'exam-evidence:'
+const evidenceKey = row => JSON.stringify([row.course, row.topic, row.source])
+
+export function readExamEvidence(db, noteId, details = false) {
+  const rows = db.prepare(
+    `SELECT id, result FROM events WHERE note_id = ? AND action = 'edit'
+      AND actor = 'model' AND result GLOB ? ORDER BY id`,
+  ).all(noteId, EXAM_PREFIX + '*').map(({ id, result }) => ({
+    id, ...JSON.parse(result.slice(EXAM_PREFIX.length)),
+  }))
+  if (details) return rows
+  const groups = new Map()
+  for (const { course, topic, formulaSupport, task } of rows) {
+    const key = JSON.stringify([course, topic, formulaSupport, task])
+    const group = groups.get(key) ?? { course, topic, formulaSupport, task, sourceCount: 0 }
+    group.sourceCount++
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+}
+
+export function updateExamEvidence(db, noteId, change, now) {
+  const { add = [], remove = [] } = change ?? {}
+  if (!Array.isArray(add) || !Array.isArray(remove) || !(add.length || remove.length)) {
+    throw new Error('请列出考法 add 或待撤的来源编号 remove。')
+  }
+  const items = new Map()
+  for (const entry of add) {
+    const item = {}
+    for (const field of ['course', 'topic', 'formulaSupport', 'task']) {
+      const value = entry?.[field]
+      if (typeof value !== 'string' || !value.trim()) throw new Error('考法缺少 ' + field)
+      item[field] = value.trim()
+    }
+    if (!Array.isArray(entry.sources) || !entry.sources.length) throw new Error('请提供可追溯的出处。')
+    for (const raw of entry.sources) {
+      if (typeof raw !== 'string' || !raw.trim()) throw new Error('请提供可追溯的出处。')
+      const row = { ...item, source: raw.trim() }
+      items.set(evidenceKey(row), row)
+    }
+  }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const existing = readExamEvidence(db, noteId, true)
+    const byKey = new Map(existing.map(row => [evidenceKey(row), row]))
+    const drop = new Set(remove)
+    for (const id of drop) {
+      const row = existing.find(r => r.id === id)
+      if (!row || items.has(evidenceKey(row))) throw new Error('只能撤销本笔记的独立考法来源。')
+      db.prepare('DELETE FROM events WHERE id = ? AND note_id = ?').run(id, noteId)
+    }
+    for (const [key, item] of items) {
+      const previous = byKey.get(key)
+      const result = EXAM_PREFIX + JSON.stringify(item)
+      if (!previous) recordEvent(db, noteId, 'edit', { actor: 'model', result, now })
+      else if (previous.task !== item.task || previous.formulaSupport !== item.formulaSupport) {
+        db.prepare('UPDATE events SET result = ?, at = ? WHERE id = ?').run(result, now, previous.id)
+      }
+    }
+    const result = readExamEvidence(db, noteId)
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
 /** Apply a delta so that correcting one step cannot discard unrelated work. */
 export function updatePracticeGaps(db, noteId, change, now) {
   const { add = [], resolved = [] } = change ?? {}

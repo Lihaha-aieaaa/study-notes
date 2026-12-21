@@ -250,7 +250,7 @@ test('weak links and co-occurrence alone cannot propose a joint question', async
   assert.equal(list.fire.extra, undefined)
 })
 
-test('a requested batch does not reuse a note across suggestions or expand beyond the queue', async t => {
+test('a requested batch does not reuse a note across suggestions and scans past the displayed queue without leaving scope', async t => {
   const s = setup(t)
   for (const [from, to, relation] of [['a','b','derivation'],['b','c','prerequisite'],['c','d','derivation']]) {
     addEdge(s.db, {from,to,relation,evidence:'fixture',origin:'user',batchId:'test'})
@@ -259,7 +259,20 @@ test('a requested batch does not reuse a note across suggestions or expand beyon
   const pairs = [fire.suggestion, ...fire.more]
   assert.equal(pairs.length, 2)
   assert.equal(new Set(pairs.flatMap(p => [p.noteId,...p.related])).size, 4)
-  assert.equal((await s.queue({ limit: 1, questionBudget: 2 })).fire.suggestion, undefined)
+  const short = await s.queue({ limit: 1, questionBudget: 2 })
+  assert.equal(short.notes.length, 1)
+  assert.deepEqual(short.candidates, [])
+  assert.deepEqual([short.fire.suggestion, ...short.fire.more], pairs)
+  const offscreen = pairs.flatMap(p => [p.from, p.to]).filter(id => !ids(short).includes(id))
+  assert.deepEqual(short.fire.references.map(n => n.noteId), offscreen)
+  assert.equal(short.fire.eligibleCount, 4)
+  assert.doesNotMatch(s.render(short), /undefined/)
+  assert.equal(short.fire.more.length, 1)
+  assert.equal((await s.queue({ limit: 1 })).fire.more, undefined)
+  assert.equal((await s.queue({ limit: 2 })).fire.more.length, 1)
+  assert.equal((await s.queue({ limit: 5, questionBudget: 1 })).fire.more, undefined)
+  assert.deepEqual((await s.queue({ limit: 1, mode: 'fsrs' })).notes, short.notes)
+  assert.equal((await s.queue({ noteId: 'a', questionBudget: 2 })).fire, undefined)
   assert.equal((await s.queue({ scope: '核物理', questionBudget: 2 })).fire.more, undefined)
 })
 
@@ -283,7 +296,22 @@ test('the 61st due item can supply a missing skill even outside the ten-line tex
   assert.ok(ids(list).indexOf('peer') >= 59)
   assert.ok(s.render(list).includes('integrate displacement'))
   assert.ok(!s.render(await s.queue({ scope: 'course', mode: 'fsrs' })).includes('integrate displacement'))
-  assert.equal((await s.queue({ scope: 'course', limit: 10 })).fire.suggestion, undefined)
+  const cut = await s.queue({ scope: 'course', limit: 5, coverage: [
+    { noteId: 'peer', skill: 'velocity', evidence: 'slope' },
+    { noteId: 'a', skill: 'unrelated', evidence: 'out of scope' },
+  ] })
+  assert.equal(cut.notes.length, 5)
+  assert.equal(cut.remaining, 56)
+  assert.deepEqual(cut.fire.suggestion, list.fire.suggestion)
+  assert.equal(cut.fire.more, undefined)
+  assert.equal(cut.fire.extra, undefined)
+  assert.deepEqual(cut.fire.references.map(n => n.noteId).sort(), ['main', 'peer'])
+  assert.ok(cut.fire.references.every(n => Object.keys(n).sort().join() === 'noteId,title'))
+  assert.match(s.render(cut), /main \[main\] → peer \[peer\]/)
+  assert.match(s.render(cut), /integrate displacement/)
+  assert.doesNotMatch(s.render(cut), /undefined/)
+  assert.deepEqual(cut.coverage.find(n => n.noteId === 'peer').supported, [{ skill: 'velocity', evidence: 'slope' }])
+  assert.ok(!cut.coverage.some(n => n.noteId === 'a'))
   const before = protectedData(s.db)
   await s.quiz({ noteId: 'main', fire: [part('peer', ['integrate displacement'])] })
   assert.equal((await s.queue({ scope: 'course' })).dueCount, 60)
@@ -305,4 +333,35 @@ test('the earliest due note can lead into a derivation instead of reusing a give
   assert.equal(plan.fire.more, undefined)
   assert.equal(plan.fire.deferred.length, 0)
   assert.deepEqual(await s.queue({ mode: 'fsrs', scope: '核物理' }), before)
+})
+
+test('a large FIRe budget never fills with weak, ungraduated, future or out-of-scope links', async t => {
+  const s = setup(t)
+  for (const [from, relation] of [['b','related'],['new','derivation'],['learning','prerequisite'],['later','derivation'],['d','derivation']]) {
+    addEdge(s.db, { from, to: 'a', relation, evidence: 'fixture', origin: 'user', batchId: 'test' })
+  }
+  const before = protectedData(s.db)
+  const q = await s.queue({ scope: '核物理', limit: 1, questionBudget: 5 })
+  assert.equal(q.fire.suggestion, undefined)
+  assert.equal(q.fire.more, undefined)
+  assert.equal(q.fire.extra, undefined)
+  assert.equal(q.fire.references?.length ?? 0, 0)
+  assert.deepEqual(protectedData(s.db), before)
+})
+
+test('a separate gap can use an empty slot but never increases the planned question count', async t => {
+  const s = setup(t)
+  await s.confirm([part('b', ['units'], ['mass']), part('c', ['velocity'], ['time'])])
+  for (const [from,to] of [['b','a'],['c','d']]) {
+    addEdge(s.db, { from,to,relation:'derivation',evidence:'fixture',origin:'user',batchId:'test' })
+  }
+  const q = await s.queue({limit: 1, questionBudget: 2})
+  assert.equal(q.fire.more.length, 1)
+  const one = await s.queue({limit: 1, questionBudget: 1})
+  assert.equal(one.fire.extra, undefined)
+  assert.equal(one.fire.more, undefined)
+  assert.equal(q.fire.extra, undefined)
+  const limited = await s.queue({scope: '核物理', limit: 1, questionBudget: 2})
+  assert.equal(limited.fire.extra.noteId, 'c')
+  assert.match(s.render(limited), /c \[c\].*time/)
 })

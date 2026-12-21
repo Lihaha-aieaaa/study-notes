@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 把笔记正文里的「来源：PHYS30151-week02 P.10 第 3 段」改写成可点的
- * 「来源：[[P.10]] 第 3 段 · PHYS30151-week02」。
+ * 把笔记正文里的「来源：COURSE-week02 P.10 第 3 段」改写成可点的
+ * 「来源：[[P.10]] 第 3 段 · COURSE-week02」。
  *
  * 为什么：来源写成纯文本就点不动，而 `[[P.x]]` 才是笔记里的双链写法
  * （2026-11-09 用户：「来源还是 [[P.10]] 第 3 段 书 7c9f2ae5 而不是在笔记里」）。
@@ -26,7 +26,7 @@ if (!fs.existsSync(dbPath)) {
   process.exit(1)
 }
 
-/** 「PHYS30151-week02 P.10 第 3 段」→ { material: 'PHYS30151-week02', page: 10, para: 3 } */
+/** 「COURSE-week02 P.10 第 3 段」→ { material: 'COURSE-week02', page: 10, para: 3 } */
 function parseSourceLine(line) {
   const match = /^(\s*来源[:：]\s*)(.*)$/.exec(line)
   if (match === null) return null

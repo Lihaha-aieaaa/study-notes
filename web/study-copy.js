@@ -1,5 +1,10 @@
 const messages = {
   zh: {
+    quizProblem: '练习', quizSolution: '解题过程', quizSelf: '自行检查', quizIndependent: '独立复核', quizCodex: 'Codex 复核',
+    quizPick: '哪一步想再听一遍？', quizAsk: '加入提问', quizHint: '可多选，加入后可在输入框补充',
+    quizAdded: '已放入输入框', quizError: '未能写入，请直接回复步骤号',
+    quizHelp: '请只讲解这道题里我选的步骤。{0}', quizStep: '第 {0} 步 · {1}',
+
     retry: '重试', materialSearch: '搜索当前资料', materialSearchGo: '搜索', materialSearching: '正在搜索当前资料…',
     materialSearchFailed: '搜索失败，请重试。', materialNoText: '这份资料没有可搜索的文字（可能是扫描件）。',
     materialSearchPrevious: '上一个', materialSearchNext: '下一个', materialSearchCount: '第 {0} / {1} 处 · 不区分大小写',
@@ -56,6 +61,11 @@ const messages = {
     openFirst: '打开第一张',
   },
   en: {
+    quizProblem: 'Practice', quizSolution: 'Worked solution', quizSelf: 'Self-checked', quizIndependent: 'Independent review', quizCodex: 'Reviewed by Codex',
+    quizPick: 'Which steps should we revisit?', quizAsk: 'Add to message', quizHint: 'Select any steps and optionally add a comment in the composer.',
+    quizAdded: 'Added to composer', quizError: 'Could not insert. Reply with the step numbers.',
+    quizHelp: 'Please explain only these steps in this exercise. {0}', quizStep: 'Step {0} · {1}',
+
     retry: 'Retry', materialSearch: 'Search this material', materialSearchGo: 'Search', materialSearching: 'Searching this material…',
     materialSearchFailed: 'Search failed. Please try again.', materialNoText: 'No searchable text in this material (it may be scanned).',
     materialSearchPrevious: 'Previous', materialSearchNext: 'Next', materialSearchCount: '{0} / {1} matches · Case-insensitive',

@@ -158,9 +158,9 @@
 - **不依赖**：FSRS 排期、图谱连线。讲解不看"什么时候该复习"，也不看"这张连到谁"。
 - **学科口径**：`physics` / `math` / `general` 三份叠加层只改术语与举例的写法，不改这一篇的红线。
 
-## 公式必须以渲染图为据（2026-12-01 用户要求）
+## 公式必须以渲染图为据
 
-**事故**：讲解 PHYS30591 Week 4 P.9–P.12 时只读了 PDF 文字层（`pdftotext`），公式是图片、读不到，于是用教科书的通用式（$\alpha_B$、$T_4^{-0.7}$、二次式）代替讲义写法，而被问「第 8/9 页那个 $x^2/(1-x)$ 是什么」才暴露：**用户看到的公式和 AI 讲的对不上**。
+公式可能嵌在图片中，PDF 文字层会漏掉系数、符号或整条等式。
 
 **硬规则**：
 
@@ -170,16 +170,14 @@
 4. **讲义值与自己的复算不一致时两个都列**：先给讲义值，再给复算值 + 差异原因（如 $T$ 取 $10^4$ 还是 $1.5\times10^4$ K），并说明考试按讲义写。
 5. **用户说某页有“没见过的公式”时，先渲染那页看图，再回答**；不要争辩或重推一遍。
 
-## 章末考点对齐：先读课程自带的 Revision / At a glance / Formula sheet（2026-12-04）
+## 章末考点对齐
 
 讲完一门课的最后一周之前（或开讲整门课前），**先去找这三类页，再定讲什么**：
 
-1. **Revision / "At a glance" 页**：通常在该课最后一周（例：`PHYS30591_Week12_part2.pdf` P.3–P.4），给出各周要点清单。
-2. **"Note regarding previous exam papers" 页**：明写**哪些专题被删除、哪些新增**（例：删除 compact objects 与 emission-process 的全部推导细节；新增 multi-messenger / 引力波）。**删除的专题不再占备考时间，新增专题优先。**
-3. **Exam formula sheet / "Information which may be used in this paper" 页**：这是「卷面给」的权威来源（例：`nuclear/Exam_Formula_Sheet_and_ToC.pdf` P.1 给 SEMF、填壳顺序、Schmidt 两分支、$g_s$、Weisskopf 速率、$M_u$、$e^2/4\pi\varepsilon_0$）。据此填 quiz 的 A 类清单。
+1. **Revision / "At a glance" 页**通常在最后一周，列出各周要点。
+2. **"Note regarding previous exam papers" 页**说明哪些专题有增删。按当期说明调整复习范围。
+3. **Exam formula sheet / "Information which may be used in this paper" 页**列出随卷提供的公式。对照本届材料判断哪些公式可查。
 
-**用法**：①把 revision 清单逐条与历年卷题号对照（对得上才算"考"）；②对不上的条目标「讲义有、卷面未见」；③据 formula sheet 把公式分为 A（给）/ B（背），与 quiz.v4「卷面给什么、要背什么」联动。
+把复习清单与历年题对照。未见考例的内容标为「讲义有、卷面未见」，仍按当前考纲判断。讲解与出题使用相同的给式依据。
 
 **找不到时**：明确写「该课未见 Revision / formula-sheet 页」，不得臆造考试范围。
-
-**已核实例（2026-12-04）**：天文 `PHYS30591_Week12_part2.pdf` P.3–P.4 是 Revision 页并含"topics removed / added"；核物理 `Exam_Formula_Sheet_and_ToC.pdf` P.1 是正式 formula sheet；粒子 `particle/LectureScript.pdf` 尾部是宇宙学与暗物质正文，**未见 revision 页**。

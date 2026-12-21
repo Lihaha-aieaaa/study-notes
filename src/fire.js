@@ -41,12 +41,12 @@ export function planExercises(notes, candidates, budget) {
     used.add(peer.noteId)
     const { from, to, relation } = edge
     choices.push({ noteId: main.noteId, related: [peer.noteId], from, to, relation, gaps })
-    if (choices.length === (budget ?? 1)) break
+    if (choices.length === budget) break
   }
   const [suggestion, ...more] = choices
   // A lone leftover is an optional separate question. Its size and suitability
   // are judgements for the teacher. Never attach it to the joint receipt.
-  const extra = (budget !== 1 || !suggestion)
+  const extra = choices.length < budget
     && notes.find(n => !used.has(n.noteId) && n.focus?.remaining.length === 1)
   return {
     ...(suggestion && { suggestion }),

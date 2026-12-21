@@ -79,11 +79,11 @@ export function studyContext(db, { concepts, anchorNoteId }) {
   return { total: matches.length, notes: direct.concat(extra), truncated: extra.length + direct.length < matches.length }
 }
 
-/** All direct candidates remain visible. Never collapse A—B—C to A—C. */
-export function jointCandidates(db, notes) {
-  if (notes.length < 2) return []
-  const ids = notes.map(n => n.noteId)
-  const candidates = edgesFor(db, ids, true)
+/** Read the scoped graph once. The preview exposes only its own edges and tag hints. */
+export function jointCandidates(db, notes, ids) {
+  const edges = ids.length < 2 ? [] : edgesFor(db, ids, true)
+  const visible = new Set(notes.map(n => n.noteId))
+  const candidates = edges.filter(e => visible.has(e.from) && visible.has(e.to))
   const groups = new Map()
   for (const note of notes) {
     for (const tag of note.tags) {
@@ -97,7 +97,7 @@ export function jointCandidates(db, notes) {
   for (const [leaf, members] of groups) {
     if (members.size > 1) candidates.push({ leaf, members: [...members] })
   }
-  return candidates
+  return { edges, candidates }
 }
 
 /**

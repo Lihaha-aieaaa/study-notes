@@ -2432,6 +2432,19 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--sn-brand) 50%, transparent); border-radius: 6px; }
       .sn-note-questions { border-top: 1px solid var(--sn-line); margin-top: 16px; padding-top: 12px; }
       .sn-note-questions .sn-row { margin-block: 12px 6px; }
+      .sn-root.sn-quiz { margin-block: 1em; border-radius: var(--sn-radius); padding: 1em 1.25em;
+        background: var(--sn-card); border: 1px solid var(--sn-line); min-inline-size: 0; }
+      .sn-quiz > header, .sn-quiz footer { display: flex; align-items: center; flex-wrap: wrap; gap: .75em; }
+      .sn-quiz > header { justify-content: space-between; color: var(--sn-brand-ink); margin-bottom: .8em; }
+      .sn-quiz .sn-note-body { max-inline-size: 100%; overflow-wrap: anywhere; }
+      .sn-quiz small { color: var(--sn-ink2); }
+      .sn-quiz fieldset { margin: 1em 0 0; padding: .4em 0 0; border: 0; min-inline-size: 0; }
+      .sn-quiz legend { padding: 0; font-weight: 600; }
+      .sn-quiz label { display: flex; gap: .6em; align-items: baseline; border-radius: .5em;
+        padding: .4em; cursor: pointer; overflow-wrap: anywhere; }
+      .sn-quiz input { accent-color: var(--sn-brand); }
+      .sn-quiz label:hover, .sn-quiz label:has(:checked) { background: var(--sn-brand-soft); }
+      .sn-quiz footer { margin-top: .75em; }
       .sn-note-questions article { border-left: 2px solid var(--sn-line); padding-inline-start: 12px; margin-block: 8px; }
       .sn-note-questions article .sn-note-body { margin-inline: 0; overflow-wrap: anywhere; }
       .sn-note-questions .sn-answer { color: var(--sn-ink2); font-size: 12px; margin-top: 6px; }
@@ -7530,6 +7543,39 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Read only the public projection recorded for this turn. No database
+    // lookup, transcript scan or dependency on the background worker's lifetime.
+    function QuizCard({ card, ctx, sessionId }) {
+      const { t } = useStudyText()
+      const [picked, setPicked] = React.useState([])
+      const [notice, setNotice] = React.useState('')
+      const solution = card.kind === 'solution'
+      const steps = solution && Array.isArray(card.steps) ? card.steps : []
+      const label = i => t('quizStep', i + 1, steps[i])
+      const add = () => {
+        const selected = steps.flatMap((_, i) => picked.includes(i) ? [label(i)] : [])
+        const result = writeDraft(ctx, sessionId, t('quizHelp', selected.join('\n')))
+        setNotice(result.ok ? 'quizAdded' : 'quizError')
+        if (result.ok) setPicked([])
+      }
+      const review = { self: 'quizSelf', independent: 'quizIndependent', codex: 'quizCodex' }[card.reviewer]
+      return h('section', { className: 'sn-root sn-quiz', 'data-study-quiz': card.kind },
+        h(Styles),
+        h('header', null, h('strong', null, t(solution ? 'quizSolution' : 'quizProblem')),
+          review ? h('small', null, t(review)) : null),
+        h(MarkdownBody, { markdown: card.markdown, t }),
+        steps.length ? h('fieldset', null,
+          h('legend', null, t('quizPick')),
+          ...steps.map((step, i) => h('label', { key: i },
+            h('input', { type: 'checkbox', checked: picked.includes(i), onChange: () => {
+              setNotice('')
+              setPicked(list => list.includes(i) ? list.filter(n => n !== i) : [...list, i])
+            } }), label(i))),
+          h('footer', null,
+            h('button', { type: 'button', className: 'sn-btn primary', disabled: !picked.length, onClick: add }, t('quizAsk')),
+            h('small', { role: 'status' }, t(notice || 'quizHint')))) : null)
+    }
+
     /** Client-side truncation, matching `displayLabel()` in src/graph-layout.js. */
     function displayLabel(label, max = 26) {
       const text = String(label ?? '')
@@ -7589,6 +7635,22 @@ window.__ModuleLoader__.load({
         // The ordinary chat hides the process trace after the answer is complete.
         ctx.inject?.(['uiConversation'], scope => {
           const slot = 'conversation.chat.turnTail'
+          scope.slots.inject(slot, () => scope.slots.register({
+            name: slot, id: 'study-notes-quiz',
+            inject: sessionId => {
+              const binding = scope.sessions.binding(sessionId)
+              const chat = scope.uiConversation.binding(binding).target('chat')
+              return { sessionId, keyedHooks: { quizCalls: turn => chat.getSnapshot().nodes.turnDataSource(Number(turn), 'tool-call') } }
+            },
+          }, ({ turn, sessionId, useQuizCalls }) => {
+            const calls = useQuizCalls(String(turn.turn)) ?? []
+            return calls.flatMap(({ root }) => {
+              if (root?.name !== 'study_quiz_next' || root.isError) return []
+              const card = root.meta?.studyQuiz
+              if (!card || typeof card.markdown !== 'string') return []
+              return [h(QuizCard, { key: root.callId, card, sessionId, ctx })]
+            })
+          }))
           scope.slots.inject(slot, () => scope.slots.register({
             name: slot, id: 'study-notes-skill-changes',
             inject: sessionId => {
