@@ -396,6 +396,7 @@ export function createStudyModeStore(options) {
   const fsImpl = options.fsImpl ?? fs
   const now = options.now ?? (() => new Date().toISOString())
   /** @type {{ version: number, sessions: Record<string, any> }} */
+  const listeners = new Set()
   let data = readState()
 
   function readState() {
@@ -426,6 +427,7 @@ export function createStudyModeStore(options) {
 
   return {
     file,
+    onChange(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     get(sessionId) {
       const key = String(sessionId ?? '')
       if (key === '') return { ...DEFAULT_MODE }
@@ -440,6 +442,7 @@ export function createStudyModeStore(options) {
         subject: patch?.subject === undefined ? current.subject : patch.subject,
       })
       data.sessions[key] = { ...next, updatedAt: now() }
+      if (current.subject !== next.subject || current.enabled !== next.enabled) for (const fn of listeners) fn(key)
       persist()
       return next
     },
@@ -447,6 +450,7 @@ export function createStudyModeStore(options) {
       const key = String(sessionId ?? '')
       if (key === '') return
       delete data.sessions[key]
+      for (const fn of listeners) fn(key)
       persist()
     },
     sessions: () => Object.keys(data.sessions).sort(),

@@ -71,6 +71,8 @@ const EXPLICIT_LAYERS = Object.freeze({
   'src/export-md.js': [2, '只读导出：把 note 渲染成 Obsidian 可读的 .md（内容派生，不写库）'],
   'src/questions.js': [2, '题目作为可寻址实体：稳定 id、双向链接、清单现算（读 quiz_sets 的卡片，不写库）'],
   'src/gc.js': [1, '资源回收：无引用文件清理 + 闲置定时（只读库、只删数据目录里的孤儿文件）'],
+  'src/fire.js': [2, '依据点选的实际覆盖生成复习建议，只读排期，复用笔记事件'],
+  'src/study-links.js': [2, '只读跨课候选与合考分项检查，不调度、不评分'],
   'src/study-mode.js': [2, '学习模式：按会话的开关状态 + 四篇 skill 骨架与学科口径的拼装（只读 skills/，不写库）'],
   'src/skill-change-notice.js': [3, 'DSH 工具执行后的技能修改回执，复用现用篇目与学科组'],
   'src/study-mode-route.js': [3, '学习模式的 HTTP 面：读/写本会话开关，返回字数与截断读数'],

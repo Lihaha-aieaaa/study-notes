@@ -14,6 +14,9 @@
  *
  * @module study-notes/tools/review-queue
  */
+import { parseJsonArray as tagsOf } from '../notes.js'
+import { receipts, planExercises } from '../fire.js'
+import { auditPractice, jointCandidates } from '../study-links.js'
 import { addDays, GRADE_LABELS, GRADES, scheduleNext } from '../fsrs.js'
 import {
   carryOver,
@@ -28,7 +31,7 @@ import { defineTool } from './define.js'
  * `limit` 参数的硬顶：10000 张。
  *
  * **它服务的对象是"调用方写错数字"，不是"今天的作业量"**：
- * - 队列默认不设上限（到期多少列多少，t74），只有调用方显式给 `limit` 才少给；
+ * - 队列默认不设上限（t74），仅在选定队列后应用显式 `limit`；
  * - 这个顶只防「一次要十万张把上下文塞满」这种手滑；
  * - 命中时报 `truncated=true` 并给 dueTotal / returned 两个数，不静默。
  *
@@ -53,15 +56,28 @@ export function createReviewQueueTool(deps) {
   return defineTool({
     name: 'study_review_queue',
     description:
-      '只读：看当前到期的复习队列——**到期多少就列多少，做多少自己决定**（没有每日上限、没有连错减半、没有一天一次）。'
-      + '唯一会少给东西的情况是调用方显式给 `limit`：那时 `truncated=true`，并报出 dueTotal 与 returned 两个数。'
+      '只读复习队列。默认 FIRe，按实际解题联系选题。核实建议中的漏项能否用同一段推导考到。仅暂缓本人点选确认整张独立覆盖的到期关联笔记。'
+      + '说按原 FSRS 复习就传 mode=fsrs，直接返回原队列。本轮后续查询沿用。limit 在暂缓后生效，无每日上限。'
       + '只按当前到期时间入队；同一张笔记当天再次到期会再次出现，不需要额外参数。'
       + '按本轮要求和出题 skill 练习；需要材料时，用 study_quiz_start 读取要考的 note 及历史角度。'
+      + '相关能力可串成长题，零散考点用短题，按本轮要求灵活安排。答后可传 coverage 按实际推理查漏，不改变队列或评分。'
       + '返回里带四档映射（忘了=1 / 勉强=2 / 会了=3 / 太简单=4）与记分方式。'
       + 'previewDays 可以预演接下来几天每天会到期多少张。这个工具不写任何东西；当前时间由宿主注入，参数里没有时间字段。',
     parameters: {
       type: 'object',
       properties: {
+        mode: { type: 'string', enum: ['fire', 'fsrs'], description: '默认 fire。按原 FSRS 复习时本轮每次传 fsrs。单张排期及未来预演总按原 FSRS。' },
+        questionBudget: { type: 'integer', description: '本轮希望练几道题。按题量列出互不重复的备选组合。独立短问占一道，额满只替换，不追加。' },
+        coverage: {
+          type: 'array', description: '可选。答后列出相关笔记中各项独立能力，含没练到的。只在能指出学生独立完成的推理时给 evidence，允许一段多用。',
+          items: {
+            type: 'object', required: ['noteId', 'skill'],
+            properties: {
+              noteId: { type: 'string' }, skill: { type: 'string' },
+              evidence: { type: 'string', description: '学生作答中可核实的依据，给定、提示、绕过或未考的留空。' },
+            },
+          },
+        },
         limit: {
           type: 'integer',
           description: '这次最多列几张。不给就全部列出（默认不设上限，到期多少列多少）。',
@@ -91,6 +107,7 @@ export function createReviewQueueTool(deps) {
           ok: { type: 'boolean' },
           now: { type: 'string' },
           paramsVersion: { type: 'string' },
+          fire: { type: 'object', additionalProperties: true },
           dueCount: { type: 'number' },
           returnedCount: { type: 'number' },
           truncated: { type: 'boolean' },
@@ -129,14 +146,9 @@ export function createReviewQueueTool(deps) {
       const scope = roots.length === 0 ? null : roots
       const dueWhere = `(r.due IS NULL OR r.due <= ?)${noteId === null ? '' : ' AND n.id = ?'}`
       const dueArgs = [now, ...(noteId === null ? [] : [noteId])]
-      const dueTotal = Number(
-        deps.db
-          .prepare(`SELECT COUNT(*) AS n FROM notes n JOIN review_state r ON r.note_id = n.id WHERE ${dueWhere}`)
-          .get(...dueArgs)?.n ?? 0,
-      )
       const rows = deps.db
         .prepare(
-          `SELECT n.id, n.title, n.tags, r.due, r.stability, r.difficulty, r.last_grade, r.reviews, r.lapses
+          `SELECT n.id, n.title, n.tags, r.due, r.stability, r.difficulty, r.last_grade, r.reviews, r.lapses, r.learning_step
              FROM notes n JOIN review_state r ON r.note_id = n.id
             WHERE ${dueWhere}
             ORDER BY (r.due IS NULL) ASC, r.due ASC, n.updated_at DESC`,
@@ -144,16 +156,29 @@ export function createReviewQueueTool(deps) {
         .all(...dueArgs)
       // 范围过滤：tag **段前缀**匹配（`凝聚态/电子状态` 属于 `凝聚态`；`凝聚态物理` 不属于），
       // 多个根取**并集**。不做模糊包含——模糊匹配会悄悄把「凝聚态物理」也拖进来。
-      const scopedRows = scope === null
+      const formal = scope === null
         ? rows
         : rows.filter((row) => tagsOf(row.tags).some((tag) => scope.some((root) => isUnderScope(tag, root))))
+      const useFire = noteId === null && args.mode !== 'fsrs'
+      const history = useFire ? receipts(deps.db, formal.map(row => row.id)) : new Map()
+      const deferred = []
+      const focus = new Map()
+      const scopedRows = formal.filter(row => {
+        const receipt = history.get(row.id)
+        if (!receipt) return true
+        const { covered, remaining, until } = receipt
+        if (remaining.length) focus.set(row.id, { covered, remaining, until: null })
+        if (remaining.length || until <= now) return true
+        deferred.push({ noteId: row.id, title: row.title, covered, until })
+        return false
+      })
       // 每个根各自命中几张：并集里一张 note 可以同时算在两个根下，所以这两个数相加
       // 可能大于并集总数——这是「每个根多少张」，不是「合计」。
       const perRoot = scope === null
         ? []
         : scope.map((root) => ({
           root,
-          matched: rows.filter((row) => tagsOf(row.tags).some((tag) => isUnderScope(tag, root))).length,
+          matched: formal.filter((row) => tagsOf(row.tags).some((tag) => isUnderScope(tag, root))).length,
         }))
       const scopeMatched = scopedRows.length
       const byId = new Map(scopedRows.map((row) => [String(row.id), row]))
@@ -180,23 +205,29 @@ export function createReviewQueueTool(deps) {
         stability: Number(row.stability),
         difficulty: Number(row.difficulty),
         reviews: Number(row.reviews),
+        ...(focus.has(row.id) ? { focus: focus.get(row.id) } : {}),
       }))
 
-      // 传了 scope 时，`dueTotal` 只能是**范围内**的到期数，否则
-      // `dueTotal > dueIds.length` 会把「范围外那几张」误报成截断。
-      const dueTotalInScope = scope === null ? dueTotal : scopeMatched
+      // Keep the formal count separate. Only an explicit limit truncates the suggested queue.
+      const candidates = jointCandidates(deps.db, notes)
+      const questionBudget = Number.isInteger(args.questionBudget) && args.questionBudget > 0 ? args.questionBudget : undefined
+      const practice = useFire && planExercises(
+        notes.filter(n => n.reviews && byId.get(n.noteId).learning_step === -1 && !history.get(n.noteId)?.until),
+        candidates, questionBudget,
+      )
       const result = {
         ok: true,
         readOnly: true,
-        dueTotal: dueTotalInScope,
+        dueTotal: scopeMatched,
+        ...(useFire ? { fire: { formalDueTotal: formal.length, deferred, ...practice } } : {}),
         // 回显范围：不传就是「全部」；传了就写出圈到哪几个根、每个根各几张。
         scope: {
           value: scope,
           roots: perRoot,
           text: scope === null ? '范围：全部' : `范围：${scope.join('、')}`,
-          matched: scopeMatched,
+          matched: formal.length,
           rule: 'tag 段前缀匹配（「凝聚态/电子状态」属于「凝聚态」；「凝聚态物理」不属于），多个根取并集',
-          note: scope === null || scopeMatched > 0
+          note: scope === null || formal.length > 0
             ? null
             : `没有属于「${scope.join('、')}」的到期 note（今天到期的一共 ${rows.length} 张，都不在这个范围下）。`,
           // 个别根 0 张：单独写出来，不静默吞。
@@ -205,13 +236,13 @@ export function createReviewQueueTool(deps) {
         now,
         paramsVersion: version,
         day: today,
-        // t67：两个数分开——`dueTotal` 是真到期总数（传了 scope 就只在范围内算），
+        // t67：两个数分开——`dueTotal` 是选定队列总数（原到期数另见 fire.formalDueTotal），
         // `dueCount` 是这次参与排期的条数，`returnedCount` 是真正推给用户看的张数。
         // 传了 scope 时，这两个数只在范围内算——否则「到期 20 张、只列 3 张」会被误读成截断。
         dueCount: dueIds.length,
         returnedCount: notes.length,
         // 到期行全部取回（不再 LIMIT 500），所以只有调用方显式给 limit 才会缺行。
-        truncated: plan.truncated || dueTotalInScope > dueIds.length,
+        truncated: plan.truncated,
         limit: plan.limit ?? notes.length,
         remaining: unfinished.length,
         reason: plan.reason,
@@ -227,6 +258,9 @@ export function createReviewQueueTool(deps) {
           scale: Object.entries(GRADE_LABELS).map(([grade, label]) => ({ grade: Number(grade), label })),
         },
         notes,
+        candidates,
+        ...(questionBudget ? { questionBudget } : {}),
+        ...(Array.isArray(args.coverage) ? { coverage: auditPractice(notes, args.coverage) } : {}),
       }
 
       if (noteId !== null) {
@@ -289,26 +323,6 @@ function clampLimit(value) {
   const number = Number(value)
   if (!Number.isFinite(number) || number <= 0) return null
   return Math.min(Math.trunc(number), MAX_QUEUE_LIMIT)
-}
-
-/**
- * `notes.tags` 是一列 JSON 字符串；这里只需要读出来。
- *
- * `src/notes.js` 里有一份同名逻辑（`parseJsonArray`），但它没有导出，而本单的写域
- * 只有这个文件——所以就地写四行，并在注释里指回真源。哪天 `notes.js` 导出了它，
- * 这个函数就该删掉换成 import（那时它会被耦合守卫逼着登记）。
- *
- * @param {unknown} value
- * @returns {string[]}
- */
-function tagsOf(value) {
-  if (typeof value !== 'string' || value === '') return []
-  try {
-    const parsed = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed.filter((tag) => typeof tag === 'string') : []
-  } catch {
-    return []
-  }
 }
 
 /**
@@ -538,8 +552,25 @@ function renderQueue(value) {
     ...ratingLines,
     `${value.scope?.text ?? '范围：全部'}（tag 前缀匹配）｜当前到期 ${value.dueCount} 张，这次列出 ${value.returnedCount} 张${value.truncated ? `（你给的 limit 挡住了剩下的）` : ''}，还有 ${value.remaining} 张没列（宿主时间 ${value.now}，参数版本 ${value.paramsVersion}）。`,
   ]
+  if (value.fire) {
+    const { formalDueTotal, deferred, suggestion, more = [], extra } = value.fire
+    lines.push(`FIRe · 原 FSRS 到期 ${formalDueTotal} 张，已确认暂缓 ${deferred.length} 张。说「按原 FSRS 复习」可看原队列。`)
+    for (const item of deferred) lines.push(`暂缓 · ${item.title} 到 ${item.until} [${item.noteId}]`)
+    if (suggestion || extra) {
+      const title = new Map(value.notes.map(n => [n.noteId, n.title]))
+      const describe = id => `${title.get(id)} [${id}]`
+      if (suggestion) {
+        lines.push('候选按图谱方向列出。出题时先读两端，按本次审题选择和出题篇决定合考或分开，不重复委派。一道题也可以共用推导。答后用 study_quiz_start 的 fire 确认实际覆盖。')
+        for (const pair of [suggestion, ...more]) {
+          lines.push(`${describe(pair.from)} → ${describe(pair.to)}（${pair.relation}）· 建议主考 ${pair.noteId}`)
+          for (const gap of pair.gaps) lines.push(`  ${gap.noteId} 待练 · ${gap.remaining.join('、')}`)
+        }
+      }
+      if (extra) lines.push(`可选独立短问 · ${describe(extra.noteId)} · ${extra.remaining[0]}。单独计题，题量已满时可替换一题，不追加。讲过或跳过不计入。`)
+    }
+  }
   if (Array.isArray(value.scope?.roots) && value.scope.roots.length > 1) {
-    lines.push(`  每个根：${value.scope.roots.map((entry) => `${entry.root} ${entry.matched} 张`).join(' · ')}`)
+    lines.push(`  各根原到期：${value.scope.roots.map((entry) => `${entry.root} ${entry.matched} 张`).join(' · ')}`)
   }
   if (Array.isArray(value.scope?.emptyRoots) && value.scope.emptyRoots.length > 0) {
     lines.push(`  这些根下没有到期：${value.scope.emptyRoots.join('；')}`)
@@ -548,14 +579,37 @@ function renderQueue(value) {
 
   if (value.carryOver?.carried > 0) lines.push(value.carryOver.note)
   lines.push('')
+  if (value.questionBudget) lines.push(`本轮希望练 ${value.questionBudget} 道。练不完的保留，不为凑数拼题。`)
   const shown = (value.notes ?? []).slice(0, 10)
   for (const [index, note] of shown.entries()) {
     const when = note.dueText ?? (note.due === null ? '未排期（新）' : note.due)
     const tags = Array.isArray(note.tags) && note.tags.length > 0 ? ` · ${note.tags.join(' / ')}` : ''
-    lines.push(`${index + 1}. ${note.title}${tags} · ${when}`)
+    lines.push(`${index + 1}. ${note.title}${tags} · ${when} [${note.noteId}]`)
+    if (note.focus) lines.push(`已独立完成 ${note.focus.covered.join('、')}，优先补 ${note.focus.remaining.join('、')}`)
   }
   if ((value.notes ?? []).length > shown.length) lines.push(`…还有 ${value.notes.length - shown.length} 张没列出来`)
-  if (shown.length > 0) lines.push('', '按本轮要求和出题 skill 练习。用 study_quiz_start 按 noteId 读取材料及已考角度。')
+  if (shown.length > 0) lines.push('', '按本轮要求和出题 skill 选主考点。用 study_quiz_start 取材料、已考角度和图谱线索。到期时间不决定合考。')
+  if (value.candidates?.length) {
+    // The structured result is complete. Only render links touching this preview.
+    const visible = new Set(shown.map(n => n.noteId))
+    const local = value.candidates.filter(c => c.members
+      ? c.members.some(id => visible.has(id))
+      : visible.has(c.from) || visible.has(c.to))
+    if (local.length) lines.push('以下只列本次到期项间的联系。按主考点查图谱，相关性由具体解题步骤判断。')
+    for (const edge of local) {
+      lines.push(edge.members ? `同标签线索 ${edge.leaf} · ${edge.members.join(' / ')}` : `${edge.from} → ${edge.to} ${edge.relation}`)
+    }
+    if (local.length < value.candidates.length) lines.push(`其他笔记另有 ${value.candidates.length - local.length} 组候选，可按范围查看。`)
+  }
+  if (value.coverage) {
+    lines.push('仅核对当前队列内提交的能力及证据，未列出的能力仍未知，不自动评分。')
+    let unseen = 0
+    for (const { noteId, supported, pending } of value.coverage) {
+      if (!supported.length && !pending.length) unseen++
+      else lines.push(`${noteId} · 有证据 ${supported.map(t => t.skill).join('、') || '无'} · 待练 ${pending.join('、') || '请核实是否遗漏'}`)
+    }
+    if (unseen) lines.push(`另有 ${unseen} 张未核对，继续保留。`)
+  }
   if (value.grading !== undefined) {
     const scale = (value.grading.scale ?? []).map((entry) => `${entry.label}=${entry.grade}`).join(' / ')
     lines.push('', `判分：${scale}；${value.grading.how}`)

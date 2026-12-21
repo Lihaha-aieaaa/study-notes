@@ -372,3 +372,44 @@ test('learning guidance follows the live session switch and skill reads use the 
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('host asks the person before saving a prerequisite, including retyping and stale approvals', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'study-confirm-'))
+  const ctx = stubContext()
+  let ask
+  ctx.get = name => name === 'userQuestions' && ask ? { ask } : undefined
+  try {
+    const { db } = apply(ctx, { dataDir: dir })
+    const edge = ctx.registeredTools.find(tool => tool.name === 'study_graph_edge')
+    const { insertNote } = await import('../src/db.js')
+    insertNote(db, { id: 'a', title: '基础' })
+    insertNote(db, { id: 'b', title: '后续' })
+    const input = { from: 'a', to: 'b', evidence: '必要步骤', origin: 'user', relation: 'prerequisite' }
+    const exec = { agent: { session: { header: { id: 'lesson' } } }, callId: 'call', signal: new AbortController().signal }
+    const run = action => edge.execute({ ...input, action }, exec)
+    assert.equal((await run('add')).changed, 0)
+    const answer = selected => ({ answers: [{ id: 'prerequisite', selected }] })
+    for (const selected of [[], ['暂不添加']]) {
+      ask = () => answer(selected)
+      assert.equal((await run('add')).changed, 0)
+    }
+    assert.equal((await edge.execute({ ...input, action: 'add', relation: 'related' }, exec)).verified, true)
+    ask = () => {
+      db.exec("UPDATE notes SET rev = rev+1 WHERE id='a'")
+      return answer(['确认前置'])
+    }
+    assert.equal((await run('retype')).changed, 0)
+    assert.equal(db.prepare('SELECT relation FROM graph_edges').get().relation, 'related')
+    ask = request => {
+      assert.match(request.questions[0].question, /基础.*后续.*\n.*必要步骤/)
+      assert.equal(request.agent, exec.agent)
+      assert.equal(request.wait.callId, exec.callId)
+      return answer(['确认前置'])
+    }
+    assert.equal((await run('retype')).verified, true)
+    assert.equal(db.prepare('SELECT relation FROM graph_edges').get().relation, 'prerequisite')
+  } finally {
+    for (const dispose of ctx.disposers.reverse()) dispose()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

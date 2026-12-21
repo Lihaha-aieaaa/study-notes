@@ -40,6 +40,7 @@ import { createNoteFindTool } from './note-find.js'
 import { createNoteOpenTool } from './note-open.js'
 import { createNoteUpdateTool } from './note-update.js'
 import { createPipelineRunTool } from './pipeline-run.js'
+import { mountNextQuiz } from './quiz-next.js'
 import { createQuizStartTool } from './quiz-start.js'
 import { createSourceOpenTool } from './source-open.js'
 import { createSourceRelinkTool } from './source-relink.js'
@@ -78,6 +79,8 @@ export const TOOL_NAMES = Object.freeze([
  * @property {import('node:sqlite').DatabaseSync} db
  * @property {ReturnType<typeof import('../paths.js').layout>} paths
  * @property {ReturnType<typeof import('../selections.js').createSelectionStore>} selections
+ * @property {(proposal: {from: string, to: string, evidence: string}, exec: object) => Promise<boolean>} [confirmPrerequisite]
+ * @property {(question: object, exec: object) => Promise<object|undefined>} [askFire]
  * @property {(language: string) => Promise<boolean>} [setLanguage]
  * @property {(sessionId: string, scope: object, signal?: AbortSignal) => Promise<object>} [requestGraphFocus]
  * @property {ReturnType<typeof import('../explanation-feedback.js').createExplanationFeedbackStore>} [explanationFeedback]
@@ -96,7 +99,7 @@ export const TOOL_NAMES = Object.freeze([
  * @param {ToolDeps} deps
  * @returns {object[]}
  */
-export function createToolDefinitions(deps) {
+export function createToolDefinitions(deps, queue = createReviewQueueTool(deps)) {
   const studyMode = deps.studyMode ?? {
     store: createMemoryStudyModeStore(),
     skillsDir: deps.skillsDir ?? DEFAULT_SKILLS_DIR,
@@ -112,14 +115,14 @@ export function createToolDefinitions(deps) {
     createSourceRelinkTool(deps),
     createPipelineRunTool(deps),
     createMaterialOrderTool(deps),
-    createReviewQueueTool(deps),
+    queue,
     createReviewRecordTool(deps),
     createParamsTool(deps),
     createGraphEdgeTool(deps),
     createExportMdTool(deps),
     // 学习模式没接线时（单测 / 只读调用）用内存版：默认关闭，注入为空，
     // 仍然是**一个**工具定义——不因为少一个依赖就在注册表里消失。
-    createStudySkillTool({ ...studyMode, skillFeedback: deps.explanationFeedback }),
+    createStudySkillTool({ ...studyMode, db: deps.db, skillFeedback: deps.explanationFeedback }),
     createSetLanguageTool(deps.setLanguage),
     createGraphFocusTool(deps.requestGraphFocus, deps.db),
     createExplanationFeedbackTool(deps.explanationFeedback, (part) => readSkillPart({
@@ -141,9 +144,23 @@ export function createToolDefinitions(deps) {
  * @returns {() => void}
  */
 export function registerTools(ctx, deps) {
+  async function askFire(question, exec) {
+    const service = ctx.get?.('userQuestions')
+    if (!service?.ask || !exec?.agent || exec.signal?.aborted) return
+    try {
+      const result = await service.ask({
+        questions: [question], agent: exec.agent, signal: exec.signal, wait: { callId: exec.callId },
+      })
+      return result?.answers?.find(a => a.id === question.id)
+    } catch (error) {
+      if (['NO_PROVIDER', 'ASK_ABORTED', 'DELEGATED_CALLER', 'CALLER_NOT_LIVE'].includes(error?.code)) return
+      throw error
+    }
+  }
   // t59：任何工具调用成功后都把闲置清理推后（只有一个 setTimeout，重排不堆叠）。
   // 读工具也 touch 无害——清理只删「5 分钟没动过」的无引用文件。
-  const definitions = createToolDefinitions(deps).map((definition) => {
+  const queue = createReviewQueueTool(deps)
+  const definitions = createToolDefinitions({ ...deps, askFire }, queue).map((definition) => {
     if (typeof deps.gc?.afterWrite !== 'function') return definition
     const execute = definition.execute
     return {
@@ -156,6 +173,7 @@ export function registerTools(ctx, deps) {
     }
   })
   const disposers = definitions.map((definition) => ctx.tools.register(definition))
+  disposers.push(mountNextQuiz(ctx, deps, scope => queue.execute({ scope })))
   return () => {
     for (const dispose of disposers.slice().reverse()) {
       try {

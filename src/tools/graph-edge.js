@@ -7,7 +7,7 @@
  *   以后没人能判断它该不该留（用户 2026-11-08 的要求）。
  * - **环**：加边前查 `to → … → from`，能走通就拒绝，并把环上节点列出来——知识层级
  *   出现环一定是关系判断错了。
- * - **非法类型**：只有 从属/前置/推导/对比 四种（`src/graph-edges.js` 的
+ * - **非法类型**：新建限 前置/推导/关联 三种（`src/graph-edges.js` 的
  *   `RELATION_TYPES`，也是数据库 CHECK 的唯一来源）。
  *
  * ## Batches
@@ -31,6 +31,7 @@ import {
   getEdge,
   listEdges,
   removeEdge,
+  requireEvidence,
   retypeEdge,
   undoBatch,
   verifyUndo,
@@ -45,14 +46,14 @@ export function newBatchId(nowIso) {
 }
 
 /**
- * @param {{ db: import('node:sqlite').DatabaseSync, now?: () => string }} deps
+ * @param {{ db: import('node:sqlite').DatabaseSync, now?: () => string, confirmPrerequisite?: (proposal: object, exec: object) => Promise<boolean> }} deps
  * @returns {object}
  */
 export function createGraphEdgeTool(deps) {
   return defineTool({
     name: 'study_graph_edge',
     description:
-      '改图谱的边（note 之间的关系）。关系只有三类：prerequisite 前置 / derivation 推导 / related 关联（从属与对比不画边：tag 父子、同父兄弟已经说清楚了）。action=add 加一条：from/to/relation/evidence 必填。**依据直接写在 evidence 里，用 [[…]] 写链接就行**：[[正则系综与微正则的区别]]（写它指的是什么，主用法）、[[P.42]] / [[P.42#2]]（页码 / 页码+段）、[[note:标题]]、[[tag:统计力学/系综]]；其中至少要有一个能落地（已有的 note 或存在的页），否则会被判 missing-anchor。解析不到的链接不算错，会标成「尚未创建」（界面画虚链接）——想到但还没写是正常状态。anchorMaterialId / anchorPage 等参数仍可传，但不是必须。如果这条边是用户自己说的，origin 设成 user 只写一句话即可，不用链接。成环一律拒绝并列出环上节点。remove 删一条；retype 改类型（同样要 evidence 且至少一个能落地的链接）；list 列边；undo 用 batchId 整批撤销。每次调用返回一个 batchId。',
+      '改图谱的边（note 之间的关系）。关系只有三类：prerequisite 前置 / derivation 推导 / related 关联（从属与对比不画边：tag 父子、同父兄弟已经说清楚了）。action=add 加一条：from/to/relation/evidence 必填。**依据直接写在 evidence 里，用 [[…]] 写链接就行**：[[正则系综与微正则的区别]]（写它指的是什么，主用法）、[[P.42]] / [[P.42#2]]（页码 / 页码+段）、[[note:标题]]、[[tag:统计力学/系综]]；其中至少要有一个能落地（已有的 note 或存在的页），否则会被判 missing-anchor。解析不到的链接不算错，会标成「尚未创建」（界面画虚链接）——想到但还没写是正常状态。anchorMaterialId / anchorPage 等参数仍可传，但不是必须。如果这条边是用户自己说的，origin 设成 user 只写一句话即可，不用链接。成环一律拒绝并列出环上节点。remove 删一条；retype 改类型（同样要 evidence 且至少一个能落地的链接）；list 列边；undo 用 batchId 整批撤销。前置方向为基础 → 依赖它的知识。先说明缺了哪一步就做不了，再提交给用户确认。未确认可继续讲解，不要换类型绕过。每次调用返回一个 batchId。',
     parameters: {
       type: 'object',
       properties: {
@@ -75,7 +76,7 @@ export function createGraphEdgeTool(deps) {
         relation: {
           type: 'string',
           enum: Object.keys(RELATION_TYPES),
-          description: '关系类型：subordinate 从属 / prerequisite 前置 / derivation 推导 / contrast 对比。add / retype 必填；list 时可作过滤。',
+          description: '新增和改类型用 prerequisite 前置 / derivation 推导 / related 关联。旧类型仅供查询。',
         },
         evidence: {
           type: 'string',
@@ -104,7 +105,7 @@ export function createGraphEdgeTool(deps) {
       },
     },
     text: renderEdge,
-    execute(args) {
+    async execute(args, exec) {
       const now = deps.now?.() ?? new Date().toISOString()
       const action = String(args?.action ?? '').trim()
       const batchId = newBatchId(now)
@@ -164,6 +165,17 @@ export function createGraphEdgeTool(deps) {
         },
         batchId,
         now,
+      }
+      if (action !== 'remove' && String(input.relation ?? '').trim() === 'prerequisite') {
+        const evidence = requireEvidence(input.evidence)
+        const lookup = deps.db.prepare('SELECT title, rev FROM notes WHERE id = ?')
+        const endpoints = () => [input.from, input.to].map(id => lookup.get(String(id ?? '').trim()))
+        const before = endpoints()
+        if (!before.every(Boolean)) throw new GraphEdgeError('前置关系两端都需要已有笔记', 'missing-note')
+        const accepted = await deps.confirmPrerequisite?.({ from: before[0].title, to: before[1].title, evidence }, exec)
+        if (accepted !== true || exec?.signal?.aborted || JSON.stringify(before) !== JSON.stringify(endpoints())) {
+          return { ok: false, action, batchId, verified: false, changed: 0, message: '前置未确认或笔记已变更，未写入。可以继续讲解。' }
+        }
       }
       if (action === 'add') {
         const added = addEdge(deps.db, input)
@@ -229,7 +241,7 @@ export function createGraphEdgeTool(deps) {
  * @returns {string}
  */
 function renderEdge(value) {
-  if (value?.ok !== true) return '没有改动图谱的边。'
+  if (value?.ok !== true) return value?.message ?? '没有改动图谱的边。'
   const lines = [value.message ?? '']
   if (value.action === 'list') {
     for (const edge of (value.edges ?? []).slice(0, 20)) {

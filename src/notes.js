@@ -434,7 +434,7 @@ function countOrNull(value) {
  * @param {unknown} value
  * @returns {string[]}
  */
-function parseJsonArray(value) {
+export function parseJsonArray(value) {
   if (typeof value !== 'string' || value === '') return []
   try {
     const parsed = JSON.parse(value)
@@ -622,6 +622,46 @@ export function recordEvent(db, noteId, action, options = {}) {
     options.actor ?? null,
     options.result ?? null,
   )
+}
+
+// A pending point is a short description of the step, never the answer,
+// conversation or a grade. Only this subset of answer events is mutable.
+const GAP_PREFIX = 'quiz-gap:'
+
+export function readPracticeGaps(db, noteId) {
+  return db.prepare(
+    `SELECT id, result FROM events WHERE note_id = ? AND action = 'answer'
+      AND actor = 'model' AND result GLOB ? ORDER BY id`,
+  ).all(noteId, GAP_PREFIX + '*').map(({ id, result }) => ({ id, step: result.slice(GAP_PREFIX.length) }))
+}
+
+/** Apply a delta so that correcting one step cannot discard unrelated work. */
+export function updatePracticeGaps(db, noteId, change, now) {
+  const { add = [], resolved = [] } = change ?? {}
+  if (!Array.isArray(add) || !Array.isArray(resolved) || (!add.length && !resolved.length)
+    || !add.every(step => typeof step === 'string' && step.trim())
+    || !resolved.every(id => Number.isSafeInteger(id) && id > 0)) {
+    throw new Error('请用 add 列出需再练的步骤，或用 resolved 指定已独立完成的记录编号。')
+  }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const pending = readPracticeGaps(db, noteId)
+    const done = new Set(resolved)
+    const seen = new Set()
+    for (const { id, step } of pending) {
+      if (done.has(id)) db.prepare('DELETE FROM events WHERE note_id = ? AND id = ?').run(noteId, id)
+      else seen.add(step)
+    }
+    for (const step of new Set(add.map(s => s.trim()))) {
+      if (!seen.has(step)) recordEvent(db, noteId, 'answer', { actor: 'model', result: GAP_PREFIX + step, now })
+    }
+    const remaining = readPracticeGaps(db, noteId)
+    db.exec('COMMIT')
+    return remaining
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 /**

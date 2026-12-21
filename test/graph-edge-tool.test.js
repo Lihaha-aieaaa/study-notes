@@ -31,7 +31,7 @@ async function withEdges(notes, body) {
   const db = openDatabase(':memory:')
   try {
     for (const id of notes) insertNote(db, { id, title: `笔记 ${id}`, now: NOW })
-    const definitions = createToolDefinitions({ db, paths: {}, selections: {}, now: () => NOW })
+    const definitions = createToolDefinitions({ db, confirmPrerequisite: async () => true, paths: {}, selections: {}, now: () => NOW })
     const tool = definitions.find((definition) => definition.name === 'study_graph_edge')
     assert.ok(tool, 'study_graph_edge 必须注册')
     await body({

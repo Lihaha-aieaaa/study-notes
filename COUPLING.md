@@ -34,11 +34,13 @@
 
 学习笔记通过宿主的 `tools/execute` 把修改回执放入本次工具结果的 `additionalContexts`，由对话记录显示与回放。客户端在可选的 `conversation.chat.turnTail` 位置只展示修改回执（notice）；指引（instructions）和读取结果（snapshot）保留在执行过程的原生注入行。读取标识来自本次取篇实际拼装并返回的内容，同一回执通道按轮显示，无需再次读文件或查询当前学科。个人规则取已提交结果，文件编辑对照当前安装目录的篇目内容。此展示约定使用 DSH 公开接口，不依赖记忆插件。
 
+**连续复习的可选宿主接口**：`src/tools/index.js` 将已有只读队列查询传给 `src/tools/quiz-next.js`，不从工具层反向调用宿主，也不依赖其他笔记或记忆插件。后者通过 DSH 的工具注册条件、工具 guard、会话销毁事件及可选 `subagents` 服务管理单题。用 `startActivation` 的 `delivery: caller` 静默接收结果。仅本地出题和独立审题使用 `spawn`，选择 Codex 时才需要其提供方与工具。学科变化只通过模式存储的订阅通知取消，存储层不知道备题。插件不直接调用模型 API，不新建数据库表。移除该入口时一并移除订阅、条件提示、任务处置与专项测试。
+
 ## 机器段（脚本生成）
 
 <!-- coupling:machine:begin（由 scripts/coupling-report.mjs 生成，请勿手改）-->
 
-模块 89 · 依赖边 242 · 同层 111 · 向上 0 · 环 0
+模块 92 · 依赖边 258 · 同层 113 · 向上 0 · 环 0
 
 | from | to | 层级 | 方向 |
 |---|---|---|---|
@@ -83,6 +85,9 @@
 | src/figure-cards.js | src/material-api.js | L3 接口与呈现 → L3 接口与呈现 | same |
 | src/figure-cards.js | src/paths.js | L3 接口与呈现 → L1 数据 | down |
 | src/figures.js | src/figure-warning.js | L2 摄取 → L2 摄取 | same |
+| src/fire.js | src/fsrs.js | L2 摄取 → L1 数据 | down |
+| src/fire.js | src/notes.js | L2 摄取 → L1 数据 | down |
+| src/fire.js | src/review-log.js | L2 摄取 → L1 数据 | down |
 | src/fsrs.js | src/vendor/fsrs/fsrs7.js | L1 数据 → L1 数据 | same |
 | src/gc.js | src/paths.js | L1 数据 → L1 数据 | same |
 | src/graph-edges.js | src/graph.js | L1 数据 → L1 数据 | same |
@@ -195,6 +200,8 @@
 | src/selections.js | src/figure-ref.js | L1 数据 → L1 数据 | same |
 | src/sidebar-command-route.js | src/http.js | L3 接口与呈现 → L3 接口与呈现 | same |
 | src/skill-change-notice.js | src/study-mode.js | L3 接口与呈现 → L2 摄取 | down |
+| src/study-links.js | src/graph-edges.js | L2 摄取 → L1 数据 | down |
+| src/study-links.js | src/notes.js | L2 摄取 → L1 数据 | down |
 | src/study-mode-route.js | src/http.js | L3 接口与呈现 → L3 接口与呈现 | same |
 | src/study-mode-route.js | src/study-mode.js | L3 接口与呈现 → L2 摄取 | down |
 | src/tools/explanation-feedback.js | src/study-mode.js | L4 工具 → L2 摄取 | down |
@@ -224,6 +231,7 @@
 | src/tools/index.js | src/tools/note-update.js | L4 工具 → L4 工具 | same |
 | src/tools/index.js | src/tools/params.js | L4 工具 → L4 工具 | same |
 | src/tools/index.js | src/tools/pipeline-run.js | L4 工具 → L4 工具 | same |
+| src/tools/index.js | src/tools/quiz-next.js | L4 工具 → L4 工具 | same |
 | src/tools/index.js | src/tools/quiz-start.js | L4 工具 → L4 工具 | same |
 | src/tools/index.js | src/tools/review-queue.js | L4 工具 → L4 工具 | same |
 | src/tools/index.js | src/tools/review-record.js | L4 工具 → L4 工具 | same |
@@ -260,13 +268,22 @@
 | src/tools/pipeline-run.js | src/paths.js | L4 工具 → L1 数据 | down |
 | src/tools/pipeline-run.js | src/pipeline.js | L4 工具 → L3 接口与呈现 | down |
 | src/tools/pipeline-run.js | src/tools/define.js | L4 工具 → L4 工具 | same |
+| src/tools/quiz-next.js | src/notes.js | L4 工具 → L1 数据 | down |
+| src/tools/quiz-next.js | src/quizzes.js | L4 工具 → L1 数据 | down |
+| src/tools/quiz-next.js | src/study-mode.js | L4 工具 → L2 摄取 | down |
+| src/tools/quiz-next.js | src/tools/define.js | L4 工具 → L4 工具 | same |
+| src/tools/quiz-start.js | src/fire.js | L4 工具 → L2 摄取 | down |
 | src/tools/quiz-start.js | src/notes.js | L4 工具 → L1 数据 | down |
 | src/tools/quiz-start.js | src/quizzes.js | L4 工具 → L1 数据 | down |
 | src/tools/quiz-start.js | src/review-log.js | L4 工具 → L1 数据 | down |
+| src/tools/quiz-start.js | src/study-links.js | L4 工具 → L2 摄取 | down |
 | src/tools/quiz-start.js | src/tools/define.js | L4 工具 → L4 工具 | same |
+| src/tools/review-queue.js | src/fire.js | L4 工具 → L2 摄取 | down |
 | src/tools/review-queue.js | src/fsrs.js | L4 工具 → L1 数据 | down |
+| src/tools/review-queue.js | src/notes.js | L4 工具 → L1 数据 | down |
 | src/tools/review-queue.js | src/review-log.js | L4 工具 → L1 数据 | down |
 | src/tools/review-queue.js | src/schedule.js | L4 工具 → L1 数据 | down |
+| src/tools/review-queue.js | src/study-links.js | L4 工具 → L2 摄取 | down |
 | src/tools/review-queue.js | src/tools/define.js | L4 工具 → L4 工具 | same |
 | src/tools/review-record.js | src/fsrs.js | L4 工具 → L1 数据 | down |
 | src/tools/review-record.js | src/review-log.js | L4 工具 → L1 数据 | down |
@@ -280,6 +297,7 @@
 | src/tools/source-open.js | src/tools/define.js | L4 工具 → L4 工具 | same |
 | src/tools/source-relink.js | src/ingest/registry.js | L4 工具 → L2 摄取 | down |
 | src/tools/source-relink.js | src/tools/define.js | L4 工具 → L4 工具 | same |
+| src/tools/study-skill.js | src/study-links.js | L4 工具 → L2 摄取 | down |
 | src/tools/study-skill.js | src/study-mode.js | L4 工具 → L2 摄取 | down |
 | src/tools/study-skill.js | src/tools/define.js | L4 工具 → L4 工具 | same |
 | src/usage-route.js | src/http.js | L3 接口与呈现 → L3 接口与呈现 | same |

@@ -105,8 +105,10 @@ export function apply(ctx, config = {}) {
     const previous = guidanceByAgent.get(agent)
     if (previous?.turn === turn && previous.subject === mode.subject) return decision
     const group = SKILL_SUBJECTS.find(item => item.id === mode.subject)
-    const text = '本轮学习模式 · ' + group.label + '组。按题精讲、冲刺或 DDL 用 sprint；常规讲解用 explain，出题或考我用 quiz，把资料拆成知识点或笔记用 split。'
+    const text = '本轮学习模式 · ' + group.label + '组。按题精讲、冲刺或 DDL 用 sprint；常规讲解用 explain，出题、答题批改和复查用 quiz，把资料拆成知识点或笔记用 split。'
+      + '取篇时用 concepts 带上概念、同义词或可迁移原理。已知当前笔记时传 anchorNoteId。核实旧知再串讲。'
       + '遇到这些任务，在作答前主动调用 study_skill_text({part: 对应篇名})。换组后重取，按返回的现行规则执行；用户这次的具体要求优先。'
+      + '按笔记批改时，回复前用 study_quiz_start 的 followUp 记录具体错步或清除已独立做对的待练项。下次先换题复查 pending。无需改变评分或排期。'
       + '结合上下文判断反馈。用户自己的可复用偏好或反复指出的问题，提炼为规则，按本机采纳条件用 study_explanation_feedback 保存或更新，告知篇目和编号。仅针对当次的要求、假设、引用和询问不写。'
     guidanceByAgent.set(agent, { turn, subject: mode.subject })
     return { ...decision, messages: [...decision.messages, createSkillContext(text, 'instructions')] }
@@ -208,6 +210,21 @@ export function apply(ctx, config = {}) {
   ctx.effect(
     () => {
       const disposeTools = registerTools(ctx, {
+        async confirmPrerequisite({ from, to, evidence }, exec) {
+          const service = ctx.get?.('userQuestions')
+          if (!service?.ask || !exec?.agent || exec.signal?.aborted) return false
+          const label = '确认前置'
+          const result = await service.ask({
+            questions: [{
+              id: 'prerequisite',
+              question: `先掌握「${from}」才能学「${to}」吗？\n依据：${evidence}\n确认后写入知识图谱。`,
+              options: [{ label: '暂不添加' }, { label }],
+            }],
+            agent: exec.agent, signal: exec.signal, wait: { callId: exec.callId },
+          })
+          const answer = result?.answers?.find(a => a.id === 'prerequisite')
+          return !exec.signal?.aborted && !answer?.custom && answer?.selected?.length === 1 && answer.selected[0] === label
+        },
         db,
         paths,
         selections,
