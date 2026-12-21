@@ -1,5 +1,34 @@
 # 学习笔记 · DSH 阅读器（v0.4.1）
 
+## 安装到 DeepSeek Harness
+
+### 直接让 DSH 安装
+
+把下面整段复制到能管理插件的 DSH 对话里。核对来源后，在 DSH 弹出安装请求时确认。
+
+```text
+请帮我在当前 DeepSeek Harness 配置中安装并启用「学习笔记」study-notes v0.4.1。
+请先用 plugin_manager 的 list_bundles 检查。如果已安装，告诉我当前版本和启用状态，先不要卸载或覆盖。
+首次安装请用 install_bundle，enabled 设为 true，target 使用下面这条完整地址：
+https://github.com/Lihaha-aieaaa/study-notes/releases/download/v0.4.1/study-notes-0.4.1.tgz
+装完请用 list_bundles 和 list_plugins 核对安装及启用状态，告诉我从哪里打开。不要替我退出应用。
+```
+
+### 手动下载安装包
+
+1. 下载 [study-notes-0.4.1.tgz](https://github.com/Lihaha-aieaaa/study-notes/releases/download/v0.4.1/study-notes-0.4.1.tgz)，保留原文件，无需解压。GitHub 自动生成的 Source code 是开发源码。
+2. 在 DSH 的「插件」页选择安装，粘贴上面的完整下载地址，或使用已下载的 `.tgz` 文件的绝对路径。也可以把路径交给 DSH，让它用 `plugin_manager` 安装并启用。若当前对话没有插件管理权限，请使用插件页。
+3. 在插件列表确认「学习笔记」已启用，再从右侧栏的「＋」打开它。若入口尚未出现，保存工作后重开 DSH。
+
+**第一次使用**　导入一份 PDF 或 PPTX，选中一段文字，送到输入框后接着提问。需要按课程讲解或出题时，打开当前会话的学习模式，选好学科组，再说「先讲这一页，再出一道题让我在纸上做」。Codex 审题按需启用。
+
+**已安装旧版**　先备份学习数据和自行修改的 skill。不要直接删除旧插件目录或清空数据。安装包仅含公开版程序和随包规则。
+
+[发布页与校验文件](https://github.com/Lihaha-aieaaa/study-notes/releases/tag/v0.4.1)
+
+
+## 功能介绍
+
 ### 用一道题复习多个知识点
 
 在学习对话说「复习核物理，我在纸上做」。默认的 FIRe 先找范围内可以共用推理的到期内容，合适就串起来，零散的仍可以出短题。主考点按原来四档自评。不必上传手写过程或输入公式。
